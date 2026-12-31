@@ -10,7 +10,10 @@ import { BEATS_PER_BAR, ROLES } from './level.js';
 
 const LANES = ['E', 'A', 'D', 'G'];
 const LANE_WIDTH = 1.7;
-const BEAT_DEPTH = 6;       // How far apart beats are on the road.
+const ROAD_BEAT = 6;        // How far apart beats are, seen from behind.
+const SIDE_BEAT = 3.4;      // Closer together from the side, to see further ahead.
+const HIT_LINE = -0.6;      // Where the line sits from the side: -1 is the left edge.
+const SIDE_TILT = 0.395;    // How far the side camera looks down, in radians.
 const ROAD_LENGTH = 90;
 const ROAD_WIDTH = LANES.length * LANE_WIDTH + 0.6;
 const SPARKS = 400;
@@ -38,6 +41,8 @@ export class Scene {
   #nextSpark = 0;
   #last = 0;
   #kick = 0;
+  side = false;             // Seen from the side, with the strings running across.
+  beatDepth = ROAD_BEAT;
 
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -73,15 +78,38 @@ export class Scene {
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(width, height);
     this.camera.aspect = width / height;
-    // A narrow window needs to stand further back to fit the road.
-    const back = Math.max(1, 1.25 / this.camera.aspect);
-    this.camera.position.set(0, 5.2 * back, 6.6 * back);
-    this.camera.lookAt(0, 0.4, -9);
-    this.camera.updateProjectionMatrix();
+    this.#placeCamera();
+  }
+
+  #placeCamera() {
+    const { camera } = this;
+    if (this.side) {
+      // Beside the road, looking across it, moved along so the hit line is on
+      // the left and most of the view is what is coming.
+      const back = Math.max(1, 1.5 / camera.aspect);
+      const [across, up] = [11 * back, 8 * back];
+      const away = across * Math.cos(SIDE_TILT) + up * Math.sin(SIDE_TILT);
+      const along = HIT_LINE * away * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+      camera.position.set(across, up, along);
+      camera.lookAt(across - Math.cos(SIDE_TILT), up - Math.sin(SIDE_TILT), along);
+      // A smaller sun, half set, to the right of the words at the top.
+      this.sun.position.set(95 * camera.aspect / 1.78, up, -190);
+      this.sun.scale.setScalar(0.6);
+    } else {
+      // A narrow window needs to stand further back to fit the road.
+      const back = Math.max(1, 1.25 / camera.aspect);
+      camera.position.set(0, 5.2 * back, 6.6 * back);
+      camera.lookAt(0, 0.4, -9);
+      this.sun.position.set(0, 13, -190);
+      this.sun.scale.setScalar(1);
+    }
+    camera.updateProjectionMatrix();
   }
 
   #buildSky() {
-    const sun = new THREE.Mesh(new THREE.CircleGeometry(34, 64), new THREE.ShaderMaterial({
+    this.sky = new THREE.Group();        // Turned to stay behind whatever is in view.
+    this.scene.add(this.sky);
+    this.sun = new THREE.Mesh(new THREE.CircleGeometry(34, 64), new THREE.ShaderMaterial({
       fog: false,
       transparent: true,
       vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -91,15 +119,14 @@ export class Scene {
         float gap = step(v.y, 0.62) * step(fract(v.y * 16.0), (0.62 - v.y) * 1.3);
         gl_FragColor = vec4(c * 0.8, 1.0 - gap); }`,
     }));
-    sun.position.set(0, 13, -190);
-    this.scene.add(sun);
+    this.sky.add(this.sun);
 
     const spots = [];
     for (let i = 0; i < 900; i++) {
       spots.push((Math.random() - 0.5) * 420, 8 + Math.random() * 150, -200 - Math.random() * 40);
     }
     const stars = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
-    this.scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: 0xcdb6ff, size: 0.8, fog: false })));
+    this.sky.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: 0xcdb6ff, size: 0.8, fog: false })));
 
     // Hills on both sides. The pattern repeats, so they can scroll forever.
     this.hillStep = 5;
@@ -142,7 +169,8 @@ export class Scene {
       string.position.set(0, 0.03, -ROAD_LENGTH / 2);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 10, 40).rotateX(-Math.PI / 2), glow(0xe8d5ff, 0.8));
       ring.position.y = 0.06;
-      const letter = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2.6), new THREE.MeshBasicMaterial({ transparent: true }));
+      const letter = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true }));
+      letter.scale.set(0.9, 0.9, 1);
       letter.position.set(0, 0.25, 1.35);
       const group = new THREE.Group();
       group.add(string, ring, letter);
@@ -181,17 +209,26 @@ export class Scene {
     return this.#labels.get(fret);
   }
 
-  // Puts a song on the road. fretOf(note) allows for the tuning.
-  load(level, { leftHanded, fretOf, lowString }) {
+  // Puts a song on the road. fretOf(note) allows for the tuning. view: 'road',
+  // or from the side with the G or the low string on top: 'side' or 'side-low'.
+  load(level, { view = 'road', leftHanded, fretOf, lowString }) {
+    this.side = view !== 'road';
+    this.beatDepth = this.side ? SIDE_BEAT : ROAD_BEAT;
+    this.sky.rotation.y = this.side ? Math.PI / 2 : 0;
+    this.hills[1].visible = !this.side;      // This one would be in front of the camera.
+    this.hills[0].scale.y = this.side ? 0.45 : 1;    // Low enough to see the sun over.
+    this.#placeCamera();
     this.road.traverse((item) => {
       if (item.userData.own) { item.geometry?.dispose(); item.material.map?.dispose(); item.material.dispose(); }
     });
     this.road.clear();
 
-    // Chord-diagram order: low string on the left, or mirrored for a lefty.
+    // From behind, chord-diagram order: low string on the left, or mirrored for
+    // a lefty. From the side, the left of the road is the top of the screen.
+    const lowOnRight = this.side ? view === 'side' : leftHanded;
     LANES.forEach((name, i) => {
       const lane = this.lanes.get(name);
-      lane.x = (i - (LANES.length - 1) / 2) * LANE_WIDTH * (leftHanded ? -1 : 1);
+      lane.x = (i - (LANES.length - 1) / 2) * LANE_WIDTH * (lowOnRight ? -1 : 1);
       lane.group.position.x = lane.x;
       lane.letter.material.map?.dispose();
       lane.letter.material.map = textTexture(128, 128, (g) => {
@@ -211,12 +248,12 @@ export class Scene {
       label.scale.set(1.15, 1.15, 1);
       label.position.y = 0.2;
       label.renderOrder = 1;
-      const tailLength = Math.max(0.1, note.length * BEAT_DEPTH - 1.6);
+      const tailLength = Math.max(0.1, note.length * this.beatDepth - 1.6);
       const tail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, tailLength), glow(color, 0.75));
       tail.position.set(0, -0.12, -tailLength / 2 - 0.4);
       body.userData.own = tail.userData.own = true;
       group.add(body, label, tail);
-      group.position.set(this.lanes.get(note.string).x, 0.32, -note.beat * BEAT_DEPTH);
+      group.position.set(this.lanes.get(note.string).x, 0.32, -note.beat * this.beatDepth);
       this.road.add(group);
       return { group, body, tail, note, state: 'coming' };
     });
@@ -225,7 +262,7 @@ export class Scene {
       const bar = beat % BEATS_PER_BAR === 0;
       const mark = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH, 0.02, bar ? 0.1 : 0.04), glow(bar ? 0xb35cff : 0x57406b, bar ? 1 : 0.8));
       mark.userData.own = true;
-      mark.position.set(0, 0, -beat * BEAT_DEPTH);
+      mark.position.set(0, 0, -beat * this.beatDepth);
       this.road.add(mark);
     }
     for (const { start, chord } of level.bars) {
@@ -240,7 +277,8 @@ export class Scene {
       }));
       sign.userData.own = true;
       sign.scale.set(4.6, 1.44, 1);
-      sign.position.set((leftHanded ? -1 : 1) * (ROAD_WIDTH / 2 + 2.6), 1.6, -start * BEAT_DEPTH);
+      const beside = this.side || leftHanded ? -1 : 1;
+      sign.position.set(beside * (ROAD_WIDTH / 2 + (this.side ? 1.4 : 2.6)), 1.6, -start * this.beatDepth);
       this.road.add(sign);
     }
   }
@@ -291,17 +329,17 @@ export class Scene {
     const step = Math.min(0.05, seconds - this.#last);
     this.#last = seconds;
 
-    this.road.position.z = beat * BEAT_DEPTH;
+    this.road.position.z = beat * this.beatDepth;
     for (const { group, note, state } of this.gems ?? []) {
       const ahead = note.beat - beat;
-      group.visible = state !== 'hit' && ahead > -1.2 && ahead < ROAD_LENGTH / BEAT_DEPTH;
+      group.visible = state !== 'hit' && ahead > (this.side ? -3 : -1.2) && ahead < ROAD_LENGTH / this.beatDepth;
     }
     for (const item of this.road.children) {
-      if (item.isSprite) item.visible = item.position.z + this.road.position.z < 3;
+      if (item.isSprite) item.visible = item.position.z + this.road.position.z < (this.side ? 12 : 3);
     }
 
-    const travel = STILL ? 0 : (beat * BEAT_DEPTH) % this.hillRepeat;
-    for (const hill of this.hills) hill.position.z = -60 + (travel + this.hillRepeat) % this.hillRepeat;
+    const travel = STILL ? 0 : (beat * this.beatDepth) % this.hillRepeat;
+    for (const hill of this.hills) hill.position.z = (this.side ? -30 : -60) + (travel + this.hillRepeat) % this.hillRepeat;
 
     for (const lane of this.lanes.values()) {
       if (lane.flash <= 0) continue;

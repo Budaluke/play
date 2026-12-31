@@ -40,3 +40,7 @@ a { color: #cf9bff; }
 @media (max-width: 640px) { .options { grid-template-columns: 1fr; } #section { top: 90px; max-width: 92vw; } }
 @media (prefers-reduced-motion: reduce) { #feedback.show { animation-timing-function: step-end; } }
 .overlay.dark { background: #0b0612; }
+/* From the side, the road fills the lower half, so the words move off it. */
+.side #feedback { bottom: 64%; }
+.side #legend { display: flex; gap: 18px; bottom: 6px; }
+.side #heard { bottom: 4px; }

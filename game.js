@@ -10,7 +10,7 @@ import { BEAT, BEATS, measure, settingsFrom } from './timing.js';
 const $ = (id) => document.getElementById(id);
 const KEYS = ['a', 's', 'd', 'f'];
 const LEAD_IN = BEATS_PER_BAR * 2;     // Beats of empty road; the last bar is counted in.
-const SAVED = { hand: 'left', tuning: 'E', speed: '60', volume: '0.6' };
+const SAVED = { view: 'road', hand: 'left', tuning: 'E', speed: '60', volume: '0.6' };
 const GUESSED_WAY_IN = 0.03;           // Used until the timing setup has been done.
 
 const level = buildLevel();
@@ -30,7 +30,9 @@ for (const [id, usual] of Object.entries(SAVED)) {
 
 function loadRoad() {
   const dropped = $('tuning').value === 'D';
+  document.body.classList.toggle('side', $('view').value !== 'road');
   scene.load(level, {
+    view: $('view').value,
     leftHanded: $('hand').value === 'left',
     lowString: $('tuning').value,
     // Drop D lowers the low string two frets, so its notes sit two higher.
@@ -315,7 +317,7 @@ async function runStep() {
       beats: BEATS,
       bars: [],
       notes: Array.from({ length: BEATS }, (_, beat) => ({ beat, length: 0.3, role: 'R', string: 'A', fret: 0 })),
-    }, { leftHanded: $('hand').value === 'left', lowString: $('tuning').value, fretOf: () => '' });
+    }, { view: $('view').value, leftHanded: $('hand').value === 'left', lowString: $('tuning').value, fretOf: () => '' });
   }
   document.dispatchEvent(new CustomEvent('setup-start', { detail: { step, startsIn: 2, beat: BEAT, beats: BEATS } }));
 }
@@ -360,8 +362,9 @@ addEventListener('keydown', (event) => {
   }
   const lane = KEYS.indexOf(event.key.toLowerCase());
   if (song.mode !== 'keys' || lane < 0 || song.context.state !== 'running') return;
-  // Left to right on screen, whichever way the neck faces.
-  const strings = $('hand').value === 'left' ? 'GDAE' : 'EADG';
+  // Left to right on screen, or top to bottom from the side.
+  const highFirst = { road: $('hand').value === 'left', side: true, 'side-low': false }[$('view').value];
+  const strings = highFirst ? 'GDAE' : 'EADG';
   scene.pluck(strings[lane]);
   judged(song.judge.strike(strings[lane], songTime()));
 });
