@@ -32,6 +32,7 @@
         <label>Low string <select id="tuning"><option value="E">E (standard)</option><option value="D">Drop D</option></select></label>
         <label>Tempo (BPM) <input id="speed" type="number" min="30" max="160" step="5" inputmode="numeric"></label>
         <label>Band <input id="volume" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+        <label class="wide">Picture <input id="nudge" type="range" min="-300" max="300" step="10" value="0"> <span id="nudge-text"></span></label>
       </div>
       <div class="buttons">
         <button id="play-bass" class="primary" type="button">Play with bass</button>
@@ -40,6 +41,7 @@
       </div>
       <p id="message" role="status"></p>
       <p class="small"><button id="timing" class="link" type="button">Timing setup</button> - <a href="chop-shop.html">Chop Shop</a> - <a href="pads.html">Beat Pads</a> - <a href="sound-check.html">Sound check</a> - Space pauses</p>
+      <p class="small">Notes look early or late? Click Watch it play, and press the left and right arrow keys until each burst matches its sound.</p>
     </div>
   </div>
 
@@ -61,6 +63,7 @@
       <p id="result-line"></p>
       <div id="result-roles"></div>
       <p id="result-timing"></p>
+      <p id="result-missed" class="small"></p>
       <div class="buttons"><button id="again" class="primary" type="button">Play again</button><button id="to-menu" type="button">Back to menu</button></div>
     </div>
   </div>

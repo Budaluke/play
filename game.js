@@ -10,7 +10,9 @@ import { BEAT, BEATS, measure, settingsFrom } from './timing.js';
 const $ = (id) => document.getElementById(id);
 const KEYS = ['a', 's', 'd', 'f'];
 const LEAD_IN = BEATS_PER_BAR * 2;     // Beats of empty road; the last bar is counted in.
-const SAVED = { view: 'road', hand: 'left', tuning: 'E', speed: '60', volume: '0.6' };
+const SAVED = { view: 'road', hand: 'left', tuning: 'E', speed: '60', volume: '0.6', nudge: '0' };
+const GRACE = 0.2;                      // How long a note waits at the line, beyond the bass's way in.
+const NUDGE = 10;                       // How far one arrow key moves the picture, in ms.
 const GUESSED_WAY_IN = 0.03;           // Used until the timing setup has been done.
 
 const level = buildLevel();
@@ -26,6 +28,24 @@ for (const [id, usual] of Object.entries(SAVED)) {
     localStorage.setItem(`bass-game.${id}`, $(id).value);
     if (!song) loadRoad();
   });
+}
+
+// How far the picture is held back: what was measured, plus the player's own
+// adjustment, which can change in the middle of a song.
+const pictureDelay = (measured) => Math.min(0.5, Math.max(-0.2, measured + Number($('nudge').value) / 1000));
+
+const nudgeText = () => {
+  const ms = Number($('nudge').value);
+  return ms === 0 ? 'as measured' : `${Math.abs(ms)} ms ${ms > 0 ? 'later' : 'earlier'}`;
+};
+function paintNudge() { $('nudge-text').textContent = nudgeText(); }
+$('nudge').addEventListener('input', paintNudge);
+paintNudge();
+
+function setNudge(ms) {
+  $('nudge').value = ms;
+  localStorage.setItem('bass-game.nudge', $('nudge').value);
+  paintNudge();
 }
 
 function loadRoad() {
@@ -89,10 +109,13 @@ async function play(mode) {
   song = {
     mode, context, input, secondsPerBeat, startsAt,
     ear: new Ear(),
-    picture,
+    measured: picture,
+    // What is left of the scoring delay after the picture's share is the time a
+    // pluck takes to get in.
+    hold: (shown) => (mode === 'demo' ? 0 : Math.min(0.45, Math.max(0, scoring - shown) + GRACE) / secondsPerBeat),
     judge: new Judge(level.notes.map((note) => ({ ...note, time: note.beat * secondsPerBeat })), {
       // Keys are pressed to the picture. The demo needs no allowance.
-      delay: { bass: scoring, keys: picture, demo: 0 }[mode],
+      delay: { bass: scoring, keys: pictureDelay(picture), demo: 0 }[mode],
       // Slow songs leave room to be more forgiving.
       window: Math.min(0.25, Math.max(0.15, secondsPerBeat * 0.28)),
     }),
@@ -160,7 +183,8 @@ function frame(ms) {
     scene.render(-LEAD_IN + Math.sin(ms / 4000) * 0.5, ms / 1000);
     return;
   }
-  const { context, judge, input, ear, backing, secondsPerBeat, mode, picture } = song;
+  const { context, judge, input, ear, backing, secondsPerBeat, mode } = song;
+  const picture = pictureDelay(song.measured);
   const now = songTime();
   if (context.state === 'running') {
     backing.update();
@@ -186,6 +210,7 @@ function frame(ms) {
     for (const note of missed) scene.miss(judge.notes.indexOf(note));
     if (missed.length) feedback('Miss', '#ff7d8d');
   }
+  scene.hold = song.hold(picture);
   const beat = (now - picture) / secondsPerBeat;
   updateHud(beat);
   scene.render(beat, ms / 1000);
@@ -201,7 +226,7 @@ function endSong() {
 }
 
 function finish() {
-  const { hit, total, perfect, averageOff, roles } = song.judge.summary();
+  const { hit, total, perfect, averageOff, roles, missed } = song.judge.summary();
   const { score, bestStreak } = song.judge;
   const demo = song.mode === 'demo';
   endSong();
@@ -224,6 +249,8 @@ function finish() {
   }));
   const off = Math.round(averageOff * 1000);
   $('result-timing').textContent = demo || !hit ? '' : Math.abs(off) < 10 ? 'Timing: right on the beat.' : `Timing: ${Math.abs(off)} ms ${off < 0 ? 'early' : 'late'} on average.`;
+  $('result-missed').textContent = demo || !missed.length ? '' : `Missed: ${missed.slice(0, 6).map(({ midi, string, count, heard }) =>
+    `${noteName(midi)} on the ${string} string${count > 1 ? ` x${count}` : ''} (heard ${heard.length ? heard.map(noteName).join(', ') : 'nothing'})`).join(', ')}.`;
   show('results');
   $('again').focus();
 }
@@ -337,6 +364,7 @@ function setupFrame(ms) {
   if (step === 'ear') return openSetup('eye');
   const timing = settingsFrom(setup.byEar, setup.byEye);
   localStorage.setItem('bass-game.timing', JSON.stringify(timing));
+  setNudge(0);                         // It was an adjustment to the old measurement.
   $('message').textContent = `Timing saved. Your notes arrive ${Math.round(timing.scoring * 1000)} ms late, and the picture is now matched to the sound.`;
   closeSetup();
 }
@@ -358,6 +386,13 @@ addEventListener('keydown', (event) => {
     event.preventDefault();
     if (song.context.state === 'running') pause();
     else resume();
+    return;
+  }
+  if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && song.context.state === 'running') {
+    event.preventDefault();
+    setNudge(Number($('nudge').value) + (event.code === 'ArrowRight' ? NUDGE : -NUDGE));
+    if (song.mode === 'keys') song.judge.delay = pictureDelay(song.measured);
+    feedback(`Notes ${nudgeText()}`, '#ffc23d');
     return;
   }
   const lane = KEYS.indexOf(event.key.toLowerCase());

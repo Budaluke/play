@@ -25,6 +25,9 @@ h2 { margin: 0 0 8px; font-size: 32px; }
 .options label { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--dim); }
 .options input[type=range] { width: 150px; accent-color: var(--purple); }
 .options input[type=number] { width: 90px; }
+.options .wide { grid-column: 1 / -1; }
+.options .wide input { flex: 1; }
+#nudge-text { width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
 select, button, input[type=number] { font: inherit; color: var(--ink); background: #2b1a38; border: 1px solid #6b4a82; border-radius: 9px; padding: 8px 14px; }
 button { cursor: pointer; }
 button.link { background: none; border: 0; padding: 0; color: #cf9bff; text-decoration: underline; }

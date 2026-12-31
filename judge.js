@@ -44,7 +44,9 @@ export class Judge {
       this.#learn(at - hit.time);
       return this.#award(hit, time - hit.time);
     }
-    return { grade: 'wrong', expected: this.#nearest(time, () => true) };
+    const expected = this.#nearest(time, () => true);
+    if (expected) (expected.heard ??= []).push(midi);
+    return { grade: 'wrong', expected };
   }
 
   // An early answer about a pluck. It can only help: a guess that fits the note
@@ -98,7 +100,16 @@ export class Judge {
       r.total++;
       if (note.off !== undefined) r.hit++;
     }
+    // The misses, grouped by note, with whatever was heard in their place.
+    const missed = new Map();
+    for (const note of this.notes.filter((n) => n.off === undefined)) {
+      const group = missed.get(note.midi) ?? { midi: note.midi, string: note.string, count: 0, heard: new Set() };
+      group.count++;
+      for (const midi of note.heard ?? []) group.heard.add(midi);
+      missed.set(note.midi, group);
+    }
     return {
+      missed: [...missed.values()].sort((a, b) => b.count - a.count).map((g) => ({ ...g, heard: [...g.heard] })),
       hit: hits.length,
       total: this.notes.length,
       perfect: hits.filter((n) => n.result === 'perfect').length,

@@ -43,6 +43,7 @@ export class Scene {
   #kick = 0;
   side = false;             // Seen from the side, with the strings running across.
   beatDepth = ROAD_BEAT;
+  hold = 0;                 // Beats a note waits at the line for its pluck to arrive.
 
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -255,8 +256,13 @@ export class Scene {
       group.add(body, label, tail);
       group.position.set(this.lanes.get(note.string).x, 0.32, -note.beat * this.beatDepth);
       this.road.add(group);
-      return { group, body, tail, note, state: 'coming' };
+      return { group, body, tail, note, state: 'coming', room: Infinity };
     });
+    // A waiting note has to be gone before the next one on its string arrives.
+    for (const [i, gem] of this.gems.entries()) {
+      const next = level.notes.slice(i + 1).find((n) => n.string === gem.note.string);
+      if (next) gem.room = (next.beat - gem.note.beat) * 0.6;
+    }
 
     for (let beat = 0; beat <= level.beats; beat++) {
       const bar = beat % BEATS_PER_BAR === 0;
@@ -330,8 +336,13 @@ export class Scene {
     this.#last = seconds;
 
     this.road.position.z = beat * this.beatDepth;
-    for (const { group, note, state } of this.gems ?? []) {
+    for (const { group, body, note, state, room } of this.gems ?? []) {
       const ahead = note.beat - beat;
+      // The pluck takes time to get in and be named, so a note stays on the line
+      // until then, and does not slide past as if it had been missed.
+      const waited = Math.min(Math.max(0, -ahead), this.hold, room);
+      group.position.z = -(note.beat + waited) * this.beatDepth;
+      if (state === 'coming') body.material.emissiveIntensity = waited > 0 ? 0.8 : 0.3;
       group.visible = state !== 'hit' && ahead > (this.side ? -3 : -1.2) && ahead < ROAD_LENGTH / this.beatDepth;
     }
     for (const item of this.road.children) {
