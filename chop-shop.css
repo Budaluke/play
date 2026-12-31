@@ -29,6 +29,11 @@ button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--purple); border-color: var(--purple); color: #17091f; font-weight: 700; }
 button.live { background: var(--bad); border-color: var(--bad); color: #23060b; font-weight: 700; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#level { background: #21162a99; border-radius: 12px; padding: 14px 16px; margin: 0 0 18px; }
+#level p { margin: 4px 0 10px; }
+#level label { display: flex; gap: 8px; align-items: center; }
+input[type=text], input[type=number] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+input[type=number] { width: 100px; }
 #notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 40px; }
 .note { position: relative; }
 .note button { width: 100%; text-align: left; border-left: 6px solid var(--color); padding: 8px 12px; display: grid; }

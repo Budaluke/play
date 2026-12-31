@@ -1,21 +1,28 @@
 // Runs the game: menus, the song clock, listening, scoring, and the display.
 import { explain, newContext, openInput } from './audio-input.js';
-import { Backing } from './backing.js';
+import { Backing, Tracks } from './backing.js';
+import { RATE } from './chop.js';
 import { Judge } from './judge.js';
 import { BEATS_PER_BAR, ROLES, ROLE_ORDER, buildLevel } from './level.js';
 import { Ear, noteName } from './pitch.js';
 import { Scene } from './scene.js';
+import { describeKey, levelFromSong, partsOf, rangeOf, stretch } from './song.js';
+import { load as fetchThing, remove as removeThing, save as keepThing } from './store.js';
 import { BEAT, BEATS, measure, settingsFrom } from './timing.js';
 
 const $ = (id) => document.getElementById(id);
 const KEYS = ['a', 's', 'd', 'f'];
 const LEAD_IN = BEATS_PER_BAR * 2;     // Beats of empty road; the last bar is counted in.
-const SAVED = { view: 'road', hand: 'left', tuning: 'E', speed: '60', volume: '0.6', nudge: '0' };
+const SAVED = { view: 'road', hand: 'left', tuning: 'E', speed: '60', percent: '70', volume: '0.6', guide: '0.5', nudge: '0' };
+const LIMITS = { speed: [30, 160], percent: [40, 130] };
+const BUILT_IN = 'e-minor';
 const GRACE = 0.2;                      // How long a note waits at the line, beyond the bass's way in.
 const NUDGE = 10;                       // How far one arrow key moves the picture, in ms.
 const GUESSED_WAY_IN = 0.03;           // Used until the timing setup has been done.
 
-const level = buildLevel();
+const lesson = buildLevel();
+let level = lesson;
+let recording = null;                  // The chosen song, when it was made from a recording.
 const scene = new Scene($('stage'));
 let song = null;                       // Everything about the run in progress.
 let lastMode = 'bass';
@@ -24,7 +31,7 @@ let setup = null;                      // The timing setup, while it is open.
 for (const [id, usual] of Object.entries(SAVED)) {
   $(id).value = localStorage.getItem(`bass-game.${id}`) ?? usual;
   $(id).addEventListener('change', () => {
-    if (id === 'speed') $(id).value = Math.min(160, Math.max(30, Math.round(Number($(id).value)) || Number(usual)));
+    if (LIMITS[id]) $(id).value = Math.min(LIMITS[id][1], Math.max(LIMITS[id][0], Math.round(Number($(id).value)) || Number(usual)));
     localStorage.setItem(`bass-game.${id}`, $(id).value);
     if (!song) loadRoad();
   });
@@ -50,17 +57,19 @@ function setNudge(ms) {
 
 function loadRoad() {
   const dropped = $('tuning').value === 'D';
+  level = recording ? levelFromSong(recording, partsOf(recording)[$('part').value] ?? partsOf(recording)[0], dropped ? 26 : 28) : lesson;
   document.body.classList.toggle('side', $('view').value !== 'road');
   scene.load(level, {
     view: $('view').value,
     leftHanded: $('hand').value === 'left',
     lowString: $('tuning').value,
     // Drop D lowers the low string two frets, so its notes sit two higher.
-    fretOf: (note) => note.fret + (dropped && note.string === 'E' ? 2 : 0),
+    // Songs are placed with the tuning in mind already.
+    fretOf: (note) => note.fret + (dropped && !recording && note.string === 'E' ? 2 : 0),
   });
 }
 
-$('legend').replaceChildren(...ROLE_ORDER.map((key) => {
+const paintLegend = () => $('legend').replaceChildren(...ROLE_ORDER.filter((key) => recording || key !== 'x').map((key) => {
   const { name, color } = ROLES[key];
   const row = document.createElement('div');
   const swatch = document.createElement('i');
@@ -68,6 +77,63 @@ $('legend').replaceChildren(...ROLE_ORDER.map((key) => {
   row.append(swatch, name);
   return row;
 }));
+
+// --- Songs made from recordings ---------------------------------------------
+
+async function listSongs() {
+  const songs = (await fetchThing('songs').catch(() => null)) ?? [];
+  $('song').replaceChildren(new Option('E minor, one chord tone at a time', BUILT_IN), ...songs.map(({ id, name }) => new Option(name, id)));
+  const last = localStorage.getItem('bass-game.song');
+  $('song').value = songs.some((s) => s.id === last) ? last : BUILT_IN;
+  await chooseSong();
+}
+
+async function chooseSong() {
+  const id = $('song').value;
+  localStorage.setItem('bass-game.song', id);
+  const same = recording?.id === id;
+  recording = id === BUILT_IN ? null : await fetchThing(`song:${id}`);
+  if ($('song').value !== id) return;  // Changed again while this one was loading.
+  if (recording) {
+    const part = same ? $('part').value : 0;     // Only the tuning changed.
+    $('part').replaceChildren(...partsOf(recording).map(({ label }, i) => new Option(label, i)));
+    $('part').value = part;
+    const low = Math.min(...recording.notes.map((n) => n.midi));
+    $('about').textContent = `${describeKey(recording)}. ${recording.notes.length} notes, ${rangeOf(recording)}, about ${Math.round(recording.bpm)} BPM.${low < 28 && low >= 26 && $('tuning').value === 'E' ? ' It goes below a low E, so drop D fits it best.' : ''}`;
+  } else {
+    $('about').textContent = 'Em7, Cmaj7, Gmaj7, D7: roots, then fifths, thirds, and sevenths.';
+  }
+  for (const [row, forSongs] of [['part-row', true], ['percent-row', true], ['guide-row', true], ['song-tools', true], ['speed-row', false]]) $(row).hidden = forSongs !== Boolean(recording);
+  $('delete-song').textContent = 'Delete this song';
+  paintLegend();
+  if (!song) loadRoad();
+}
+$('song').onchange = chooseSong;
+$('part').onchange = () => { if (!song) loadRoad(); };
+$('tuning').addEventListener('change', chooseSong);
+$('delete-song').onclick = async () => {
+  if ($('delete-song').textContent === 'Delete this song') {
+    $('delete-song').textContent = 'Click again to delete it for good';
+    return;
+  }
+  const { id } = recording;
+  await keepThing('songs', ((await fetchThing('songs')) ?? []).filter((s) => s.id !== id));
+  await removeThing(`song:${id}`);
+  await listSongs();
+};
+
+// The recording, and the track to play over if there is one, cut to the part
+// and set to the speed.
+function readyTracks(speed, mode) {
+  const { samples, backing } = recording;
+  const { from, to } = level.part;
+  const piece = (sound) => stretch(sound.subarray(Math.round(from * RATE), Math.round(to * RATE)), speed);
+  const own = mode === 'demo' ? 1 : Number($('guide').value);
+  return [own > 0 && { samples: piece(samples), volume: own }, backing && { samples: piece(backing), volume: 0.8 }].filter(Boolean);
+}
+
+// Spelled the way the song's key is written: Bb in G minor, A# in B major.
+const nameOf = (midi) => noteName(midi, level.song?.key?.flat);
 
 const show = (id) => { for (const each of ['menu', 'paused', 'setup', 'results']) $(each).hidden = each !== id; };
 
@@ -102,7 +168,16 @@ async function play(mode) {
   $('message').textContent = '';
 
   loadRoad();
-  const secondsPerBeat = 60 / Number($('speed').value);
+  let secondsPerBeat = 60 / Number($('speed').value);
+  let tracks = null;
+  if (recording) {
+    const speed = Number($('percent').value) / 100;
+    secondsPerBeat = 60 / recording.bpm / speed;
+    $('message').textContent = 'Getting the song ready...';
+    await new Promise((done) => { setTimeout(done, 30); });      // Lets the message show.
+    tracks = readyTracks(speed, mode);
+    $('message').textContent = '';
+  }
   const startsAt = context.currentTime + 0.3 + LEAD_IN * secondsPerBeat;
   const timeOf = (beat) => startsAt + beat * secondsPerBeat;
   const { scoring, picture } = timingFor(context);
@@ -119,7 +194,9 @@ async function play(mode) {
       // Slow songs leave room to be more forgiving.
       window: Math.min(0.25, Math.max(0.15, secondsPerBeat * 0.28)),
     }),
-    backing: new Backing(context, level, timeOf, { volume: Number($('volume').value), withBass: mode === 'demo' }),
+    backing: tracks
+      ? new Tracks(context, tracks, timeOf, { volume: Number($('volume').value) })
+      : new Backing(context, level, timeOf, { volume: Number($('volume').value), withBass: mode === 'demo' }),
   };
   input?.onLost(() => {
     pause();
@@ -149,7 +226,7 @@ function judged({ grade, note, expected }, midi) {
   if (grade === 'wrong') {
     // Extra notes between targets are left alone. Only a wrong try gets a word.
     if (expected && midi !== undefined && midi !== expected.midi) {
-      feedback(`${noteName(midi)}: needs ${noteName(expected.midi)}`, '#ff9aa8');
+      feedback(`${nameOf(midi)}: needs ${nameOf(expected.midi)}`, '#ff9aa8');
     }
     return;
   }
@@ -162,6 +239,15 @@ function updateHud(beat) {
   const { judge } = song;
   $('score').textContent = judge.score.toLocaleString('en-US');
   $('streak').textContent = judge.streak ? `${judge.streak} in a row${judge.multiplier > 1 ? `, x${judge.multiplier}` : ''}` : '';
+  if (level.song) {
+    const at = Math.max(0, Math.min(level.beats, beat)) * (60 / level.song.bpm) + level.part.from;
+    const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    $('chord').textContent = level.song.key?.name ?? '';
+    $('next').textContent = `${time(at)} of ${time(level.part.to)}`;
+    $('section').children[0].textContent = level.song.name;
+    $('section').children[1].textContent = level.song.key ? level.song.key.scale.join(' ') : '';
+    return;
+  }
   const index = Math.min(level.bars.length - 1, Math.max(0, Math.floor(beat / BEATS_PER_BAR)));
   if (song.bar !== index) {
     song.bar = index;
@@ -194,12 +280,12 @@ function frame(ms) {
       const early = guess && judge.guess(guess.midi, guess.at / 1000);
       if (early) {
         song.credited = guess.at;
-        $('heard').textContent = `Heard ${noteName(guess.midi)}`;
+        $('heard').textContent = `Heard ${nameOf(guess.midi)}`;
         judged(early, guess.midi);
       }
       // The careful answer only matters if the guess did not already score.
       if (played && played.at !== song.credited) {
-        $('heard').textContent = `Heard ${noteName(played.midi)}`;
+        $('heard').textContent = `Heard ${nameOf(played.midi)}`;
         judged(judge.play(played.midi, played.at / 1000, played.maybe), played.midi);
       }
     }
@@ -233,7 +319,7 @@ function finish() {
   const share = hit / total;
   $('result-title').textContent = demo ? 'Your turn' : share === 1 ? 'Every single note' : share > 0.85 ? 'Nailed it' : share > 0.6 ? 'Getting there' : 'Warmed up';
   $('result-line').textContent = `${score.toLocaleString('en-US')} points. ${hit} of ${total} notes, ${perfect} perfect, best streak ${bestStreak}.`;
-  $('result-roles').replaceChildren(...ROLE_ORDER.map((key) => {
+  $('result-roles').replaceChildren(...ROLE_ORDER.filter((key) => roles[key]).map((key) => {
     const { name, color } = ROLES[key];
     const { hit: got, total: all } = roles[key];
     const row = document.createElement('div');
@@ -244,13 +330,13 @@ function finish() {
     bar.append(fill);
     const count = document.createElement('b');
     count.textContent = `${got}/${all}`;
-    row.append(`${name}s`, bar, count);
+    row.append(key === 'x' ? name : `${name}s`, bar, count);
     return row;
   }));
   const off = Math.round(averageOff * 1000);
   $('result-timing').textContent = demo || !hit ? '' : Math.abs(off) < 10 ? 'Timing: right on the beat.' : `Timing: ${Math.abs(off)} ms ${off < 0 ? 'early' : 'late'} on average.`;
   $('result-missed').textContent = demo || !missed.length ? '' : `Missed: ${missed.slice(0, 6).map(({ midi, string, count, heard }) =>
-    `${noteName(midi)} on the ${string} string${count > 1 ? ` x${count}` : ''} (heard ${heard.length ? heard.map(noteName).join(', ') : 'nothing'})`).join(', ')}.`;
+    `${nameOf(midi)} on the ${string} string${count > 1 ? ` x${count}` : ''} (heard ${heard.length ? heard.map(nameOf).join(', ') : 'nothing'})`).join(', ')}.`;
   show('results');
   $('again').focus();
 }
@@ -406,4 +492,6 @@ addEventListener('keydown', (event) => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 loadRoad();
+paintLegend();
+listSongs();
 requestAnimationFrame(frame);

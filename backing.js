@@ -1,6 +1,7 @@
 // The band: drums and a soft chord pad, made in the browser with no samples.
 // The bass is left out, because that is the player's job.
-import { BEATS_PER_BAR, CHORDS, ROLES, midiAt } from './level.js';
+import { RATE } from './chop.js';
+import { BEATS_PER_BAR, CHORDS, midiAt } from './level.js';
 import { midiToHz } from './pitch.js';
 
 const AHEAD = 0.25;        // Seconds of music queued in advance.
@@ -87,7 +88,7 @@ export class Backing {
   #pad(chord, at, length) {
     const filter = new BiquadFilterNode(this.context, { type: 'lowpass', frequency: 1100 });
     filter.connect(this.#envelope(at, length, 0.10, 0.08));
-    for (const role of Object.keys(ROLES)) {
+    for (const role of Object.keys(CHORDS[chord].tones)) {
       const osc = new OscillatorNode(this.context, {
         type: 'sawtooth',
         frequency: midiToHz(midiAt(...CHORDS[chord].tones[role]) + 24),
@@ -98,4 +99,35 @@ export class Backing {
       osc.stop(at + length);
     }
   }
+}
+
+// Plays recordings along with a level made from one, after a count-in.
+export class Tracks {
+  // tracks: [{ samples, volume }], already at the right speed.
+  constructor(context, tracks, timeOf, { volume }) {
+    this.context = context;
+    this.out = new GainNode(context, { gain: volume });
+    this.out.connect(new DynamicsCompressorNode(context)).connect(context.destination);
+    for (let beat = -COUNT_IN; beat < 0; beat++) {
+      const at = timeOf(beat);
+      const osc = new OscillatorNode(context, { type: 'square', frequency: beat === -COUNT_IN ? 1600 : 1100 });
+      const gain = new GainNode(context, { gain: 0.25 });
+      gain.gain.setValueAtTime(0.25, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+      osc.connect(gain).connect(this.out);
+      osc.start(at);
+      osc.stop(at + 0.05);
+    }
+    for (const { samples, volume: own } of tracks) {
+      const buffer = context.createBuffer(1, samples.length, RATE);
+      buffer.copyToChannel(samples, 0);
+      const source = new AudioBufferSourceNode(context, { buffer });
+      source.connect(new GainNode(context, { gain: own })).connect(this.out);
+      source.start(timeOf(0));
+    }
+  }
+
+  set volume(value) { this.out.gain.setTargetAtTime(value, this.context.currentTime, 0.02); }
+  update() {}                          // Everything is queued from the start.
+  stop() { this.out.disconnect(); }
 }

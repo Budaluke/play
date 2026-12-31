@@ -37,6 +37,18 @@
         <label>Cut <input id="sensitivity" type="range" min="0.2" max="0.9" step="0.05" value="0.65"> <span class="dim">fewer to more</span></label>
         <div class="row"><button id="all" type="button">Keep all</button><button id="none" type="button">Keep none</button><button id="to-pads" type="button">Send to Beat Pads</button><button id="save" class="primary" type="button"></button></div>
       </div>
+      <section id="level">
+        <h2>Make it a level</h2>
+        <p class="dim">Play this line in Note Highway. Every note counts, not only the ones you keep, so set <b>Cut</b> first.</p>
+        <div class="row">
+          <label>Name <input id="level-name" type="text" maxlength="60"></label>
+          <label>BPM <input id="level-bpm" type="number" min="40" max="220" step="any"></label>
+          <button id="level-backing" type="button">Add a backing track</button>
+          <button id="level-save" class="primary" type="button">Save and play it</button>
+          <input id="level-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" hidden>
+        </div>
+        <p id="level-text" class="dim">A backing track is optional: the same song without this part, starting at the same moment.</p>
+      </section>
       <div id="notes"></div>
     </section>
   </main>

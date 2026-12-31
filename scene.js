@@ -214,7 +214,8 @@ export class Scene {
   // or from the side with the G or the low string on top: 'side' or 'side-low'.
   load(level, { view = 'road', leftHanded, fretOf, lowString }) {
     this.side = view !== 'road';
-    this.beatDepth = this.side ? SIDE_BEAT : ROAD_BEAT;
+    // Recordings can have notes close together, so they get more room.
+    this.beatDepth = (this.side ? SIDE_BEAT : ROAD_BEAT) * (level.song ? 1.5 : 1);
     this.sky.rotation.y = this.side ? Math.PI / 2 : 0;
     this.hills[1].visible = !this.side;      // This one would be in front of the camera.
     this.hills[0].scale.y = this.side ? 0.45 : 1;    // Low enough to see the sun over.
@@ -264,8 +265,8 @@ export class Scene {
       if (next) gem.room = (next.beat - gem.note.beat) * 0.6;
     }
 
-    for (let beat = 0; beat <= level.beats; beat++) {
-      const bar = beat % BEATS_PER_BAR === 0;
+    const lines = level.lines ?? Array.from({ length: level.beats + 1 }, (_, beat) => ({ beat, strong: beat % BEATS_PER_BAR === 0 }));
+    for (const { beat, strong: bar } of lines) {
       const mark = new THREE.Mesh(new THREE.BoxGeometry(ROAD_WIDTH, 0.02, bar ? 0.1 : 0.04), glow(bar ? 0xb35cff : 0x57406b, bar ? 1 : 0.8));
       mark.userData.own = true;
       mark.position.set(0, 0, -beat * this.beatDepth);

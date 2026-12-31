@@ -3,9 +3,10 @@
 import { explain, newContext, openInput } from './audio-input.js';
 import { RATE, bestTakes, cut, degreeOf, fileName, findKey, findNotes, slug, spanOf, toWav } from './chop.js';
 import { PADS } from './kit.js';
-import { NOTE_NAMES, noteName } from './pitch.js';
+import { FLAT_NAMES, NOTE_NAMES, noteName } from './pitch.js';
 import { decodeAudio, startRecorder } from './recorder.js';
-import { download, save as keep } from './store.js';
+import { findPhase, findTempo, tidy } from './song.js';
+import { download, load as fetchThing, save as keep } from './store.js';
 import { makeZip } from './zip.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,7 +34,9 @@ function load(name, samples) {
     return;
   }
   stop();
-  take = { name, samples };
+  take = { name, samples, backing: null };
+  $('level-name').value = name.replace(/\.[^.]+$/, '').slice(0, 60);
+  $('level-text').textContent = 'A backing track is optional: the same song without this part, starting at the same moment.';
   $('name').textContent = name;
   $('work').hidden = false;
   analyze();
@@ -46,6 +49,9 @@ function analyze() {
   take.key = findKey(take.notes);
   take.kept = new Set(shown().filter((note) => note.midi !== null));
   describeKey();
+  const line = tidy(take.notes);
+  $('level-save').disabled = line.length < 4;
+  if (line.length >= 4) $('level-bpm').value = Math.round(findTempo(line, take.name).bpm * 100) / 100;
   paint();
 }
 
@@ -63,13 +69,13 @@ function describeKey() {
   const time = new Map();
   for (const { midi, from, to } of notes) if (midi !== null) time.set(midi % 12, (time.get(midi % 12) ?? 0) + to - from);
   const leaning = [...time].sort((a, b) => b[1] - a[1]).slice(0, 3)
-    .map(([pitch]) => `${NOTE_NAMES[pitch]} (${degreeOf(pitch, key).toLowerCase()})`);
+    .map(([pitch]) => `${(key.flat ? FLAT_NAMES : NOTE_NAMES)[pitch]} (${degreeOf(pitch, key).toLowerCase()})`);
   const name = document.createElement('b');
   name.textContent = key.name;
   $('key').replaceChildren('Sounds like ', name, `: ${key.scale.join(' ')}. You spend the most time on ${leaning.join(', ')}.`);
 }
 
-const nameOf = (midi) => (midi === null ? 'Thump' : noteName(midi));
+const nameOf = (midi) => (midi === null ? 'Thump' : noteName(midi, take.key?.flat));
 const lengthOptions = () => Object.entries(LENGTHS).map(([value, label]) => new Option(label, value));
 
 function paint() {
@@ -317,6 +323,35 @@ $('view').onchange = () => {
 $('all').onclick = () => { take.kept = new Set(shown()); paintKept(); };
 $('none').onclick = () => { take.kept = new Set(); paintKept(); };
 $('save').onclick = save;
+
+$('level-backing').onclick = () => $('level-file').click();
+$('level-file').onchange = async () => {
+  const [file] = $('level-file').files;
+  $('level-file').value = '';
+  if (!file) return;
+  try {
+    take.backing = await decodeAudio(await file.arrayBuffer());
+    const apart = Math.abs(take.backing.length - take.samples.length) / RATE;
+    $('level-text').textContent = `Backing track: ${file.name}.${apart > 2 ? ` It is ${apart.toFixed(0)} seconds longer or shorter than this recording, so check that both start at the same moment.` : ''}`;
+  } catch {
+    $('level-text').textContent = `Could not read ${file.name}.`;
+  }
+};
+$('level-save').onclick = async () => {
+  const notes = tidy(take.notes);
+  const typed = Number($('level-bpm').value);
+  const bpm = typed >= 40 && typed <= 220 ? typed : findTempo(notes, take.name).bpm;
+  const id = crypto.randomUUID();
+  const name = $('level-name').value.trim() || 'My song';
+  try {
+    await keep(`song:${id}`, { id, name, bpm, phase: findPhase(notes.map((n) => n.at), bpm), key: take.key, notes, samples: take.samples, backing: take.backing });
+    await keep('songs', [...((await fetchThing('songs')) ?? []), { id, name }]);
+    localStorage.setItem('bass-game.song', id);
+    location.href = 'index.html';
+  } catch (error) {
+    say(`Could not save the level: ${error.message}`, true);
+  }
+};
 $('to-pads').onclick = async () => {
   const sending = chosen().slice(0, PADS);
   try {

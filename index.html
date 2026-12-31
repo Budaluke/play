@@ -25,13 +25,18 @@
   <div id="menu" class="overlay">
     <div class="card">
       <h1>Note Highway</h1>
-      <p>E minor, one chord tone at a time. Play each note as it reaches the line. The number is the fret, and 0 is an open string.</p>
+      <p>Play each note as it reaches the line. The number is the fret, and 0 is an open string.</p>
       <div class="options">
+        <label class="wide">Song <select id="song"></select></label>
+        <label class="wide" id="part-row" hidden>Part <select id="part"></select></label>
+        <p id="about" class="wide small"></p>
         <label>View <select id="view"><option value="road">Road</option><option value="side">Side-scroll, G on top</option><option value="side-low">Side-scroll, E on top</option></select></label>
         <label>Neck <select id="hand"><option value="left">Left-handed</option><option value="right">Right-handed</option></select></label>
         <label>Low string <select id="tuning"><option value="E">E (standard)</option><option value="D">Drop D</option></select></label>
-        <label>Tempo (BPM) <input id="speed" type="number" min="30" max="160" step="5" inputmode="numeric"></label>
+        <label id="speed-row">Tempo (BPM) <input id="speed" type="number" min="30" max="160" step="5" inputmode="numeric"></label>
+        <label id="percent-row" hidden>Speed (%) <input id="percent" type="number" min="40" max="130" step="5" inputmode="numeric"></label>
         <label>Band <input id="volume" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+        <label id="guide-row" hidden>Original part <input id="guide" type="range" min="0" max="1" step="0.05"></label>
         <label class="wide">Picture <input id="nudge" type="range" min="-300" max="300" step="10" value="0"> <span id="nudge-text"></span></label>
       </div>
       <div class="buttons">
@@ -40,6 +45,7 @@
         <button id="play-demo" type="button">Watch it play</button>
       </div>
       <p id="message" role="status"></p>
+      <p id="song-tools" class="small" hidden><button id="delete-song" class="link" type="button">Delete this song</button></p>
       <p class="small"><button id="timing" class="link" type="button">Timing setup</button> - <a href="chop-shop.html">Chop Shop</a> - <a href="pads.html">Beat Pads</a> - <a href="sound-check.html">Sound check</a> - Space pauses</p>
       <p class="small">Notes look early or late? Click Watch it play, and press the left and right arrow keys until each burst matches its sound.</p>
     </div>

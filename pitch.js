@@ -6,6 +6,7 @@
 // note itself, which fools a detector that just picks the loudest frequency.
 
 export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+export const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 // Samples needed from the browser per reading: 85 ms at 48 kHz.
 export const FRAME_SIZE = 4096;
@@ -19,7 +20,7 @@ const QUIET = 0.003;        // About -50 dBFS. Below this, nobody is playing.
 
 export const midiToHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 export const hzToMidi = (hz) => 69 + 12 * Math.log2(hz / 440);
-export const noteName = (midi) => NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+export const noteName = (midi, flat = false) => (flat ? FLAT_NAMES : NOTE_NAMES)[midi % 12] + (Math.floor(midi / 12) - 1);
 
 export function loudness(samples) {
   let sum = 0;
@@ -84,7 +85,7 @@ function findRepeat(x, rate, maxLag, width, worstMatch) {
 // octave below it, so a note can be read an octave low, above all in the first
 // moments after a pluck. Then there is almost nothing in the odd harmonics,
 // because the note making the sound does not have them.
-function oddShare(x, rate, hz) {
+export function oddShare(x, rate, hz) {
   const power = [0, 0];                // Even, odd.
   for (let harmonic = 1; harmonic <= 6; harmonic++) {
     const turn = (2 * Math.PI * hz * harmonic) / rate;
@@ -107,7 +108,9 @@ const MAYBE_LOW = 0.40;
 
 // The careful reading, from a whole frame. `maybe` is the note an octave up
 // when it could be that one instead, or null.
-export function detectPitch(samples, sampleRate) {
+// bass: whether to correct octave mistakes by the sound of a bass. Some other
+// instruments, such as a piano, have real notes with weak odd harmonics.
+export function detectPitch(samples, sampleRate, { bass = true } = {}) {
   if (loudness(samples) < QUIET) return null;
   const factor = Math.max(1, Math.round(sampleRate / TARGET_RATE));
   const x = shrink(samples, factor);
@@ -116,7 +119,7 @@ export function detectPitch(samples, sampleRate) {
   const width = x.length - maxLag - 1;
   if (width < maxLag) throw new Error('Not enough samples for the lowest note');
   const found = findRepeat(x, rate, maxLag, width, POOR_MATCH);
-  if (!found) return null;
+  if (!found || !bass) return found;
   const share = found.hz * 2 <= MAX_HZ ? oddShare(x, rate, found.hz) : 1;
   if (share < OCTAVE_LOW) return { hz: found.hz * 2, midi: found.midi + 12, cents: found.cents, maybe: null };
   return { ...found, maybe: share < MAYBE_LOW ? found.midi + 12 : null };

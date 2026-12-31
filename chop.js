@@ -3,7 +3,7 @@
 //
 // The live Ear has to decide as the sound arrives. This can look at what comes
 // after a moment as well as before it, so it is more accurate.
-import { FRAME_SIZE, NOTE_NAMES, detectPitch, guessPitch, noteName } from './pitch.js';
+import { FLAT_NAMES, FRAME_SIZE, NOTE_NAMES, detectPitch, guessPitch, midiToHz, noteName, oddShare } from './pitch.js';
 
 export const RATE = 44100;             // Everything here runs at this rate, as Maschine does.
 
@@ -13,6 +13,7 @@ const STEP = ms(3);
 const CLOSEST = ms(90);                // Two plucks cannot be closer than this.
 const SHORTEST = ms(60);
 const PITCH_STEP = ms(12);
+const OCTAVE_DROP = 0.5;
 const HEADROOM = 0.89;                 // Exported peak: -1 dB.
 
 // Sum of squares up to each sample, so any stretch's loudness is one subtraction.
@@ -55,7 +56,7 @@ const mostCommon = (list) => {
 function splitByPitch(samples, from, to) {
   const readings = [];
   for (let at = from + ms(8); at + FRAME_SIZE <= to; at += PITCH_STEP) {
-    readings.push({ at, midi: detectPitch(samples.subarray(at, at + FRAME_SIZE), RATE)?.midi ?? null });
+    readings.push({ at, midi: detectPitch(samples.subarray(at, at + FRAME_SIZE), RATE, { bass: false })?.midi ?? null });
   }
   const parts = [];
   for (const { at, midi } of readings) {
@@ -80,6 +81,22 @@ function splitByPitch(samples, from, to) {
   return notes;
 }
 
+// A note played while the same note an octave down still rings looks like the
+// low note again, because the two together repeat at its speed. The high one
+// adds only even harmonics, so the odd ones' share drops when it starts.
+function findOctaves(samples, notes) {
+  const share = (at, midi) => oddShare(samples.subarray(at, at + FRAME_SIZE / 2), RATE, midiToHz(midi));
+  notes.forEach((note, i) => {
+    const last = notes[i - 1];
+    if (!last || note.midi === null || last.low !== undefined || note.midi !== last.midi) return;
+    if (note.from - last.to > ms(60) || last.to - last.from < FRAME_SIZE / 2) return;
+    const before = share(last.to - FRAME_SIZE / 2, last.midi);
+    const after = share(Math.min(note.from + ms(15), samples.length - FRAME_SIZE / 2), note.midi);
+    if (after < before * OCTAVE_DROP) Object.assign(note, { low: note.midi, midi: note.midi + 12 });
+  });
+  for (const note of notes) delete note.low;
+}
+
 // Returns [{ from, to, midi, peak, clipped }], in samples. midi is null for a
 // thump with no pitch.
 export function findNotes(samples, sensitivity = 0.5) {
@@ -99,6 +116,7 @@ export function findNotes(samples, sensitivity = 0.5) {
     while (to - from > SHORTEST && level(to - ms(20), to) < loudest * 0.05) to -= ms(10);
     notes.push(...splitByPitch(samples, from, to));
   });
+  findOctaves(samples, notes);
   return notes.filter((n) => n.to - n.from >= SHORTEST).map((note) => {
     let peak = 0;
     let flat = 0;
@@ -130,6 +148,9 @@ const FEEL = {
   minor: [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17],
 };
 const SCALE = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+// Keys written with flats, by root: F, Bb, Eb, Ab, and Db major, and D, G, C, F,
+// and Bb minor.
+const FLAT_KEYS = { major: [5, 10, 3, 8, 1], minor: [2, 7, 0, 5, 10] };
 const DEGREES = { 0: 'Root', 1: 'Flat 2nd', 2: '2nd', 3: 'Minor 3rd', 4: 'Major 3rd', 5: '4th', 6: 'Flat 5th', 7: '5th', 8: 'Minor 6th', 9: 'Major 6th', 10: 'Minor 7th', 11: 'Major 7th' };
 
 function match(a, b) {
@@ -144,7 +165,7 @@ function match(a, b) {
   return top / Math.sqrt(sa * sb || 1);
 }
 
-// Returns { root, mode, name, scale } for the best-fitting key, or null when
+// Returns { root, mode, flat, name, scale } for the best-fitting key, or null when
 // there are too few different notes to tell.
 export function findKey(notes) {
   const time = Array(12).fill(0);
@@ -158,7 +179,9 @@ export function findKey(notes) {
     }
   }
   const { root, mode } = best;
-  return { root, mode, name: `${NOTE_NAMES[root]} ${mode}`, scale: SCALE[mode].map((step) => NOTE_NAMES[(root + step) % 12]) };
+  const flat = FLAT_KEYS[mode].includes(root);
+  const names = flat ? FLAT_NAMES : NOTE_NAMES;
+  return { root, mode, flat, name: `${names[root]} ${mode}`, scale: SCALE[mode].map((step) => names[(root + step) % 12]) };
 }
 
 export const degreeOf = (midi, key) => DEGREES[(midi - key.root + 120) % 12];

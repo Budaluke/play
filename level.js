@@ -4,12 +4,13 @@ import { STRINGS } from './neck.js';
 export const BEATS_PER_BAR = 4;
 // Root first. Kept apart from ROLES because JavaScript puts number-like keys
 // ahead of the others.
-export const ROLE_ORDER = ['R', '3', '5', '7'];
+export const ROLE_ORDER = ['R', '3', '5', '7', 'x'];
 export const ROLES = {
   R: { name: 'Root', color: 0xffc23d },
   3: { name: 'Third', color: 0xff4f9a },
   5: { name: 'Fifth', color: 0x35d6ff },
   7: { name: 'Seventh', color: 0x7dff8a },
+  x: { name: 'Other', color: 0xb9a3ff },     // The rest of the scale, in songs made from recordings.
 };
 
 const OPEN = Object.fromEntries(STRINGS.map(({ name, open }) => [name, open]));
