@@ -200,7 +200,7 @@ function frame(ms) {
       // The careful answer only matters if the guess did not already score.
       if (played && played.at !== song.credited) {
         $('heard').textContent = `Heard ${noteName(played.midi)}`;
-        judged(judge.play(played.midi, played.at / 1000), played.midi);
+        judged(judge.play(played.midi, played.at / 1000, played.maybe), played.midi);
       }
     }
     if (mode === 'demo') {

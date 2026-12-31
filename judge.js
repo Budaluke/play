@@ -36,10 +36,12 @@ export class Judge {
   }
 
   // A note heard from the bass. Any place on the neck counts, because sound
-  // does not say which string it came from.
-  play(midi, at) {
+  // does not say which string it came from. maybe: a second reading of the
+  // same pluck, which counts if it is the note that is due.
+  play(midi, at, maybe = null) {
     const time = at - this.delay;
-    const hit = this.#nearest(time, (note) => note.midi === midi);
+    const hit = this.#nearest(time, (note) => note.midi === midi)
+      ?? (maybe === null ? null : this.#nearest(time, (note) => note.midi === maybe));
     if (hit) {
       this.#learn(at - hit.time);
       return this.#award(hit, time - hit.time);
