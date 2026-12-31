@@ -3,17 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Beat Pads</title>
+  <title>Beat Pads - Woodshed</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="pads.css">
+  <link rel="stylesheet" href="top-bar.css">
   <script type="module" src="pads.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Beat Pads</h1>
-    <nav><a href="chop-shop.html">Chop Shop</a> - <a href="index.html">Note Highway</a></nav>
-  </header>
+  <header id="top" data-here="pads.html"></header>
+  <template id="help">
+    <h2>Beat Pads</h2>
+    <p>Make a beat out of 16 sounds, then sing, rap, or play over it.</p>
+    <h3>What to do</h3>
+    <p>Press <b>Play</b>, and click the boxes under Pattern to choose when each sound plays. Drop sound files anywhere on the page to put them on empty pads.</p>
+    <p>To pass it on, press <b>Save kit to send</b>. Whoever gets the file opens it here.</p>
+    <dl class="for-keys">
+      <dt><kbd>Space</kbd></dt><dd>Play and stop</dd>
+      <dt><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd></dt><dd>The bottom row of pads. The rows above are A S D F, Q W E R, and 1 2 3 4</dd>
+    </dl>
+    <h3>The microphone</h3>
+    <p>The first time you record, the browser asks to use the microphone. Choose <b>Allow</b>. If you said no before, click the icon beside the address and allow it there. The sound stays on this device.</p>
+    <h3>Keeping your work</h3>
+    <p>The kit is kept in this browser, on this device only. Save it to be sure of it.</p>
+  </template>
   <main>
     <div class="bar">
       <button id="play" class="primary" type="button">Play</button>

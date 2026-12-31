@@ -3,26 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chop Shop</title>
+  <title>Chop Shop - Woodshed</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="chop-shop.css">
+  <link rel="stylesheet" href="top-bar.css">
   <script type="module" src="chop-shop.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Chop Shop</h1>
-    <nav><a href="pads.html">Beat Pads</a> - <a href="index.html">Back to the game</a></nav>
-  </header>
+  <header id="top" data-here="chop-shop.html"></header>
+  <template id="help">
+    <h2>Chop Shop</h2>
+    <p>Cuts a recording into its notes and names each one. Then you can save them as WAV files, send them to Beat Pads, or play the whole line in Note Highway.</p>
+    <p>It works on one note at a time, from one instrument or voice. Chords and full songs will confuse it.</p>
+    <h3>What to do</h3>
+    <p>Drop in a recording, or record one here. Click a note to hear it, and untick the ones you do not want. If notes are missing or cut in two, move <b>Cut</b>.</p>
+    <h3>The microphone</h3>
+    <p>When you press <b>Record</b>, the browser asks to use the microphone. Choose <b>Allow</b>. If you said no before, click the icon beside the address and allow it there. The sound stays on this device.</p>
+  </template>
   <main>
     <section id="drop">
-      <p><strong>Drop a bass recording here</strong>, or</p>
+      <p><strong>Drop a recording here</strong>, or</p>
       <div class="row">
         <button id="choose" class="primary" type="button">Choose a file</button>
-        <button id="record" type="button">Record the bass</button>
+        <button id="record" type="button">Record</button>
         <input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" hidden>
       </div>
-      <p id="status" role="status">The recording stays on this computer.</p>
+      <p id="status" role="status">The recording stays on this device.</p>
     </section>
 
     <section id="work" hidden>

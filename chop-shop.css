@@ -2,9 +2,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: radial-gradient(circle at 50% -10%, #3b1f4f, #120b17 60%) fixed; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
-header, main { max-width: 1160px; margin: 0 auto; padding: 16px 20px; }
-header { display: flex; justify-content: space-between; align-items: center; }
-h1 { margin: 0; font-size: 30px; }
+main { max-width: 1160px; margin: 0 auto; padding: 16px 20px; }
 h2 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
 a { color: #cf9bff; }
 .dim { color: var(--dim); font-size: 14px; }

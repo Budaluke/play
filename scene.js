@@ -17,6 +17,7 @@ const SIDE_TILT = 0.395;    // How far the side camera looks down, in radians.
 const ROAD_LENGTH = 90;
 const ROAD_WIDTH = LANES.length * LANE_WIDTH + 0.6;
 const SPARKS = 400;
+const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const glow = (color, strength = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength) });
@@ -41,6 +42,7 @@ export class Scene {
   #nextSpark = 0;
   #last = 0;
   #kick = 0;
+  #ray = new THREE.Raycaster();
   side = false;             // Seen from the side, with the strings running across.
   beatDepth = ROAD_BEAT;
   hold = 0;                 // Beats a note waits at the line for its pluck to arrive.
@@ -172,7 +174,6 @@ export class Scene {
       ring.position.y = 0.06;
       const letter = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true }));
       letter.scale.set(0.9, 0.9, 1);
-      letter.position.set(0, 0.25, 1.35);
       const group = new THREE.Group();
       group.add(string, ring, letter);
       this.scene.add(group);
@@ -210,9 +211,9 @@ export class Scene {
     return this.#labels.get(fret);
   }
 
-  // Puts a song on the road. fretOf(note) allows for the tuning. view: 'road',
-  // or from the side with the G or the low string on top: 'side' or 'side-low'.
-  load(level, { view = 'road', leftHanded, fretOf, lowString }) {
+  // Puts a song on the road. fretOf(note) allows for the tuning. view: 'road' or
+  // 'side'. keys: a key to show on each string, low to high, when playing with them.
+  load(level, { view = 'road', leftHanded, fretOf, lowString, keys = null }) {
     this.side = view !== 'road';
     // Recordings can have notes close together, so they get more room.
     this.beatDepth = (this.side ? SIDE_BEAT : ROAD_BEAT) * (level.song ? 1.5 : 1);
@@ -226,19 +227,32 @@ export class Scene {
     this.road.clear();
 
     // From behind, chord-diagram order: low string on the left, or mirrored for
-    // a lefty. From the side, the left of the road is the top of the screen.
-    const lowOnRight = this.side ? view === 'side' : leftHanded;
+    // a lefty. From the side, the right of the road is the bottom of the screen,
+    // and the low string is always there, as in tab.
+    const lowOnRight = this.side || leftHanded;
     LANES.forEach((name, i) => {
       const lane = this.lanes.get(name);
       lane.x = (i - (LANES.length - 1) / 2) * LANE_WIDTH * (lowOnRight ? -1 : 1);
       lane.group.position.x = lane.x;
       lane.letter.material.map?.dispose();
       lane.letter.material.map = textTexture(128, 128, (g) => {
+        if (keys) {
+          // Dark, because anything bright here glows until it cannot be read.
+          g.fillStyle = '#2b1a38';
+          g.strokeStyle = '#b9a3c9';
+          g.lineWidth = 6;
+          g.beginPath();
+          g.roundRect(8, 8, 112, 112, 24);
+          g.fill();
+          g.stroke();
+        }
         g.fillStyle = '#d9c8e6';
         g.font = '800 84px system-ui, sans-serif';
-        g.fillText(name === 'E' ? lowString : name, 64, 68);
+        g.fillText(keys ? keys[i] : name === 'E' ? lowString : name, 64, 68);
       });
       lane.letter.material.needsUpdate = true;
+      // A key cap is taller than a letter, so it sits higher to clear the road.
+      lane.letter.position.set(0, keys ? 0.5 : 0.25, keys ? 1.6 : 1.35);
     });
 
     const gem = new RoundedBoxGeometry(1.25, 0.42, 0.95, 4, 0.16);
@@ -288,6 +302,15 @@ export class Scene {
       sign.position.set(beside * (ROAD_WIDTH / 2 + (this.side ? 1.4 : 2.6)), 1.6, -start * this.beatDepth);
       this.road.add(sign);
     }
+  }
+
+  // The string nearest a point on the screen, or null above the horizon.
+  stringAt(x, y) {
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    this.#ray.setFromCamera(new THREE.Vector2((x / clientWidth) * 2 - 1, 1 - (y / clientHeight) * 2), this.camera);
+    const spot = this.#ray.ray.intersectPlane(GROUND, new THREE.Vector3());
+    const away = (name) => Math.abs(this.lanes.get(name).x - spot.x);
+    return spot && LANES.reduce((best, name) => (away(name) < away(best) ? name : best));
   }
 
   // index: which note in the level was hit.

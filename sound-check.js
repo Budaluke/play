@@ -3,6 +3,7 @@
 import { explain, newContext, openInput } from './audio-input.js';
 import { Ear, noteName } from './pitch.js';
 import { STRINGS, drawNeck } from './neck.js';
+import './top-bar.js';
 
 const $ = (id) => document.getElementById(id);
 const HAND_KEY = 'bass-game.hand';
@@ -92,7 +93,7 @@ function frame(now) {
   const db = 20 * Math.log10(Math.max(peak, 1e-5));
   $('level').style.width = `${Math.max(0, 100 + (db * 100) / 60)}%`;
   $('level').classList.toggle('hot', peak > 0.98);
-  $('level-text').textContent = peak > 0.98 ? 'Too hot: turn the Scarlett gain down'
+  $('level-text').textContent = peak > 0.98 ? 'Too hot: turn the gain down'
     : db < -45 ? 'Very quiet: if you are playing, turn the gain up or pick another input'
       : `Input level ${db.toFixed(0)} dB`;
 

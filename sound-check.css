@@ -1,8 +1,8 @@
 :root { color-scheme: dark; --ink: #f3e8ff; --dim: #b9a3c9; --panel: #21162a; --purple: #b35cff; --gold: #ffc857; --good: #6fe0a5; --bad: #ff7d8d; }
 * { box-sizing: border-box; }
 body { margin: 0; background: radial-gradient(circle at 50% -10%, #3b1f4f, #120b17 60%) fixed; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
-header, main { max-width: 1060px; margin: 0 auto; padding: 16px 20px; }
-header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.head, main { max-width: 1060px; margin: 0 auto; padding: 16px 20px; }
+.head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
 h1 { margin: 0; font-size: 26px; }
 h2 { margin: 0; font-size: 20px; }
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }

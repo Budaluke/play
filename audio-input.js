@@ -1,4 +1,4 @@
-// Opens the bass input. Shared by the sound check and the game.
+// Opens the microphone or instrument input. Shared by every page.
 import { FRAME_SIZE, loudness } from './pitch.js';
 
 const INTERFACE = /scarlett|focusrite/i;
@@ -70,6 +70,6 @@ export async function openInput(context, deviceId) {
 const REASONS = {
   NotAllowedError: 'The browser blocked the microphone. Click the icon beside the address, allow it, and try again.',
   NotFoundError: 'No audio input found. Check that the microphone or interface is plugged in.',
-  NotReadableError: 'Another program may be holding the input. Close Maschine and try again.',
+  NotReadableError: 'Another program may be holding the input. Close other music programs and try again.',
 };
 export const explain = (error) => REASONS[error.name] ?? `Could not start: ${error.message}`;

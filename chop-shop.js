@@ -7,6 +7,7 @@ import { FLAT_NAMES, NOTE_NAMES, noteName } from './pitch.js';
 import { decodeAudio, startRecorder } from './recorder.js';
 import { findPhase, findTempo, tidy } from './song.js';
 import { download, load as fetchThing, save as keep } from './store.js';
+import './top-bar.js';
 import { makeZip } from './zip.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +41,7 @@ function load(name, samples) {
   $('name').textContent = name;
   $('work').hidden = false;
   analyze();
-  say(take.notes.length ? `Found ${take.notes.length} notes in ${(samples.length / RATE).toFixed(1)} seconds.` : 'No notes found. Is it a bass on its own, and loud enough?', !take.notes.length);
+  say(take.notes.length ? `Found ${take.notes.length} notes in ${(samples.length / RATE).toFixed(1)} seconds.` : 'No notes found. Is it one instrument or voice on its own, and loud enough?', !take.notes.length);
 }
 
 function analyze() {
@@ -241,7 +242,7 @@ async function startRecording() {
 async function stopRecording() {
   const { context, input, recorder } = recording;
   recording = null;
-  $('record').textContent = 'Record the bass';
+  $('record').textContent = 'Record';
   $('record').classList.remove('live');
   const result = await recorder.stop();
   input.close();

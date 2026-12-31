@@ -3,24 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bass Game - Sound Check</title>
+  <title>Sound Check - Woodshed</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="sound-check.css">
+  <link rel="stylesheet" href="top-bar.css">
   <script type="module" src="sound-check.js"></script>
 </head>
 <body>
-  <header>
-    <h1>Sound Check</h1>
-    <a href="index.html">Back to the game</a>
+  <header id="top" data-here="setup"></header>
+  <template id="help">
+    <h2>Sound check</h2>
+    <p>Names each note you play and shows where it is on the neck, to see that the browser hears your bass.</p>
+    <p>Press <b>Start</b>, pick your input if it chose the wrong one, and play the eight notes it asks for.</p>
+    <h3>The microphone</h3>
+    <p>When you press <b>Start</b>, the browser asks to use the microphone. Choose <b>Allow</b>. If you said no before, click the icon beside the address and allow it there. The sound stays on this device.</p>
+  </template>
+  <div class="head">
+    <h1>Sound check</h1>
     <div class="controls">
       <label>Input <select id="device" disabled><option>Press Start first</option></select></label>
       <label>Neck <select id="hand"><option value="left">Left-handed</option><option value="right">Right-handed</option></select></label>
       <button id="start" type="button">Start</button>
     </div>
-  </header>
+  </div>
   <main>
-    <p id="status" role="status">Plug the bass into the Scarlett, then press Start and allow the microphone.</p>
+    <p id="status" role="status">Plug in your bass, then press Start and allow the microphone.</p>
     <section class="readout" aria-label="Note being played">
       <div id="note">--</div>
       <div class="meters">

@@ -6,6 +6,7 @@ import { BAR, MOST_TAKES, PADS, addDrums, emptyKit, emptyPad, packKit, songBars,
 import { Player, renderLoop, renderSong } from './player.js';
 import { decodeAudio, startRecorder } from './recorder.js';
 import { download, load, remove, save } from './store.js';
+import './top-bar.js';
 
 const $ = (id) => document.getElementById(id);
 // The same layout as a Maschine: pad 1 is at the bottom left.

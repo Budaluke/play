@@ -9,11 +9,14 @@ import { Scene } from './scene.js';
 import { describeKey, levelFromSong, partsOf, rangeOf, stretch } from './song.js';
 import { load as fetchThing, remove as removeThing, save as keepThing } from './store.js';
 import { BEAT, BEATS, measure, settingsFrom } from './timing.js';
+import { picture as nudge, pictureText, setPicture } from './top-bar.js';
 
 const $ = (id) => document.getElementById(id);
-const KEYS = ['a', 's', 'd', 'f'];
+const KEYS = ['A', 'S', 'D', 'F'];       // One for each string, low to high.
+const STRINGS = ['E', 'A', 'D', 'G'];
+const TOUCH = matchMedia('(pointer: coarse)');
 const LEAD_IN = BEATS_PER_BAR * 2;     // Beats of empty road; the last bar is counted in.
-const SAVED = { view: 'road', hand: 'left', tuning: 'E', speed: '60', percent: '70', volume: '0.6', guide: '0.5', nudge: '0' };
+const SAVED = { view: 'road', hand: 'left', tuning: 'E', speed: '60', percent: '70', volume: '0.6', guide: '0.5' };
 const LIMITS = { speed: [30, 160], percent: [40, 130] };
 const BUILT_IN = 'e-minor';
 const GRACE = 0.2;                      // How long a note waits at the line, beyond the bass's way in.
@@ -27,6 +30,10 @@ const scene = new Scene($('stage'));
 let song = null;                       // Everything about the run in progress.
 let lastMode = 'bass';
 let setup = null;                      // The timing setup, while it is open.
+let opening = false;                   // While a run waits for the microphone.
+
+// A saved view that is no longer offered.
+if (localStorage.getItem('bass-game.view') === 'side-low') localStorage.setItem('bass-game.view', 'side');
 
 for (const [id, usual] of Object.entries(SAVED)) {
   $(id).value = localStorage.getItem(`bass-game.${id}`) ?? usual;
@@ -39,30 +46,20 @@ for (const [id, usual] of Object.entries(SAVED)) {
 
 // How far the picture is held back: what was measured, plus the player's own
 // adjustment, which can change in the middle of a song.
-const pictureDelay = (measured) => Math.min(0.5, Math.max(-0.2, measured + Number($('nudge').value) / 1000));
+const pictureDelay = (measured) => Math.min(0.5, Math.max(-0.2, measured + nudge() / 1000));
 
-const nudgeText = () => {
-  const ms = Number($('nudge').value);
-  return ms === 0 ? 'as measured' : `${Math.abs(ms)} ms ${ms > 0 ? 'later' : 'earlier'}`;
-};
-function paintNudge() { $('nudge-text').textContent = nudgeText(); }
-$('nudge').addEventListener('input', paintNudge);
-paintNudge();
-
-function setNudge(ms) {
-  $('nudge').value = ms;
-  localStorage.setItem('bass-game.nudge', $('nudge').value);
-  paintNudge();
-}
-
-function loadRoad() {
+// keys: whether to show the key for each string.
+function loadRoad({ keys = false } = {}) {
   const dropped = $('tuning').value === 'D';
   level = recording ? levelFromSong(recording, partsOf(recording)[$('part').value] ?? partsOf(recording)[0], dropped ? 26 : 28) : lesson;
-  document.body.classList.toggle('side', $('view').value !== 'road');
+  const side = $('view').value === 'side';
+  document.body.classList.toggle('side', side);
+  $('hand-row').hidden = side;         // From the side, both hands see the same thing.
   scene.load(level, {
     view: $('view').value,
     leftHanded: $('hand').value === 'left',
     lowString: $('tuning').value,
+    keys: keys ? KEYS : null,
     // Drop D lowers the low string two frets, so its notes sit two higher.
     // Songs are placed with the tuning in mind already.
     fretOf: (note) => note.fret + (dropped && !recording && note.string === 'E' ? 2 : 0),
@@ -104,6 +101,7 @@ async function chooseSong() {
     $('about').textContent = 'Em7, Cmaj7, Gmaj7, D7: roots, then fifths, thirds, and sevenths.';
   }
   for (const [row, forSongs] of [['part-row', true], ['percent-row', true], ['guide-row', true], ['song-tools', true], ['speed-row', false]]) $(row).hidden = forSongs !== Boolean(recording);
+  $('volume-row').hidden = Boolean(recording && !recording.backing);
   $('delete-song').textContent = 'Delete this song';
   paintLegend();
   if (!song) loadRoad();
@@ -128,14 +126,20 @@ function readyTracks(speed, mode) {
   const { samples, backing } = recording;
   const { from, to } = level.part;
   const piece = (sound) => stretch(sound.subarray(Math.round(from * RATE), Math.round(to * RATE)), speed);
-  const own = mode === 'demo' ? 1 : Number($('guide').value);
-  return [own > 0 && { samples: piece(samples), volume: own }, backing && { samples: piece(backing), volume: 0.8 }].filter(Boolean);
+  // Watching it play is no use without the part itself.
+  const own = Math.max(Number($('guide').value), mode === 'demo' ? 0.6 : 0);
+  const behind = Number($('volume').value);
+  return [own > 0 && { samples: piece(samples), volume: own }, backing && behind > 0 && { samples: piece(backing), volume: behind }].filter(Boolean);
 }
 
 // Spelled the way the song's key is written: Bb in G minor, A# in B major.
 const nameOf = (midi) => noteName(midi, level.song?.key?.flat);
 
-const show = (id) => { for (const each of ['menu', 'paused', 'setup', 'results']) $(each).hidden = each !== id; };
+// The top bar is only there between songs, so it cannot be hit during one.
+function show(id) {
+  for (const each of ['menu', 'paused', 'setup', 'results']) $(each).hidden = each !== id;
+  $('top').hidden = id !== 'menu' && id !== 'results';
+}
 
 function feedback(text, color) {
   const box = $('feedback');
@@ -147,7 +151,8 @@ function feedback(text, color) {
 }
 
 async function play(mode) {
-  if (song || setup) return;
+  if (song || setup || opening) return;
+  opening = true;
   lastMode = mode;
   const buttons = document.querySelectorAll('button');
   buttons.forEach((b) => { b.disabled = true; });
@@ -163,11 +168,12 @@ async function play(mode) {
     show('menu');
     return;
   } finally {
+    opening = false;
     buttons.forEach((b) => { b.disabled = false; });
   }
   $('message').textContent = '';
 
-  loadRoad();
+  loadRoad({ keys: mode === 'keys' && !TOUCH.matches });
   let secondsPerBeat = 60 / Number($('speed').value);
   let tracks = null;
   if (recording) {
@@ -195,7 +201,7 @@ async function play(mode) {
       window: Math.min(0.25, Math.max(0.15, secondsPerBeat * 0.28)),
     }),
     backing: tracks
-      ? new Tracks(context, tracks, timeOf, { volume: Number($('volume').value) })
+      ? new Tracks(context, tracks, timeOf)
       : new Backing(context, level, timeOf, { volume: Number($('volume').value), withBass: mode === 'demo' }),
   };
   input?.onLost(() => {
@@ -450,12 +456,30 @@ function setupFrame(ms) {
   if (step === 'ear') return openSetup('eye');
   const timing = settingsFrom(setup.byEar, setup.byEye);
   localStorage.setItem('bass-game.timing', JSON.stringify(timing));
-  setNudge(0);                         // It was an adjustment to the old measurement.
+  setPicture(0);                       // It was an adjustment to the old measurement.
   $('message').textContent = `Timing saved. Your notes arrive ${Math.round(timing.scoring * 1000)} ms late, and the picture is now matched to the sound.`;
   closeSetup();
 }
 
-$('timing').onclick = () => { if (!song) openSetup('ear'); };
+$('pause').onclick = pause;
+
+// Setup is on every page, so it asks for the timing setup in the address.
+function readAddress() {
+  if (location.hash !== '#timing') return;
+  history.replaceState(null, '', location.pathname);
+  if (!song && !setup && !opening) openSetup('ear');
+}
+addEventListener('hashchange', readAddress);
+
+function strike(string) {
+  if (song?.mode !== 'keys' || song.context.state !== 'running') return;
+  scene.pluck(string);
+  judged(song.judge.strike(string, songTime()));
+}
+$('stage').onpointerdown = (event) => {
+  const string = song && scene.stringAt(event.clientX, event.clientY);
+  if (string) strike(string);
+};
 $('setup-go').onclick = runStep;
 $('setup-cancel').onclick = closeSetup;
 $('play-bass').onclick = () => play('bass');
@@ -476,22 +500,18 @@ addEventListener('keydown', (event) => {
   }
   if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && song.context.state === 'running') {
     event.preventDefault();
-    setNudge(Number($('nudge').value) + (event.code === 'ArrowRight' ? NUDGE : -NUDGE));
+    setPicture(nudge() + (event.code === 'ArrowRight' ? NUDGE : -NUDGE));
     if (song.mode === 'keys') song.judge.delay = pictureDelay(song.measured);
-    feedback(`Notes ${nudgeText()}`, '#ffc23d');
+    feedback(`Notes ${pictureText()}`, '#ffc23d');
     return;
   }
-  const lane = KEYS.indexOf(event.key.toLowerCase());
-  if (song.mode !== 'keys' || lane < 0 || song.context.state !== 'running') return;
-  // Left to right on screen, or top to bottom from the side.
-  const highFirst = { road: $('hand').value === 'left', side: true, 'side-low': false }[$('view').value];
-  const strings = highFirst ? 'GDAE' : 'EADG';
-  scene.pluck(strings[lane]);
-  judged(song.judge.strike(strings[lane], songTime()));
+  const lane = KEYS.indexOf(event.key.toUpperCase());
+  if (lane >= 0) strike(STRINGS[lane]);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 loadRoad();
 paintLegend();
 listSongs();
+readAddress();
 requestAnimationFrame(frame);

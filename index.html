@@ -3,14 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Note Highway</title>
+  <title>Note Highway - Woodshed</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="top-bar.css">
   <script type="importmap">{ "imports": { "three": "./three/build/three.module.js", "three/addons/": "./three/examples/jsm/" } }</script>
   <script type="module" src="game.js"></script>
 </head>
 <body>
+  <header id="top" data-here="index.html"></header>
+  <template id="help">
+    <h2>Note Highway</h2>
+    <p>Notes come toward the line. Play each one as it gets there. The number is the fret, and 0 is an open string. The color is the note's job in the chord.</p>
+    <p>First time here? Do the <b>Timing setup</b>, under Setup, so the notes match what you hear.</p>
+    <h3>The microphone</h3>
+    <p>When you press <b>Play with bass</b>, the browser asks to use the microphone. Choose <b>Allow</b>. If you said no before, click the icon beside the address and allow it there. The sound stays on this device.</p>
+    <h3>No bass?</h3>
+    <p class="for-keys">Choose <b>Use keys</b>. Each key is a string, and any fret counts.</p>
+    <p class="for-touch">Choose <b>Tap the strings</b>, and tap a string as its note reaches the line. Any fret counts. The <b>Road</b> view has the most room for fingers.</p>
+    <dl class="for-keys">
+      <dt><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd></dt><dd>The E, A, D, and G strings</dd>
+      <dt><kbd>Space</kbd></dt><dd>Pause, and carry on</dd>
+      <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Draw the notes earlier or later</dd>
+    </dl>
+    <h3>Your own songs</h3>
+    <p>Open a recording in Chop Shop and choose <b>Save and play it</b>.</p>
+  </template>
   <canvas id="stage"></canvas>
 
   <div id="hud" hidden>
@@ -20,6 +39,7 @@
     <div id="feedback" role="status"></div>
     <div id="legend"></div>
     <div id="heard"></div>
+    <button id="pause" class="for-touch" type="button">Pause</button>
   </div>
 
   <div id="menu" class="overlay">
@@ -30,24 +50,21 @@
         <label class="wide">Song <select id="song"></select></label>
         <label class="wide" id="part-row" hidden>Part <select id="part"></select></label>
         <p id="about" class="wide small"></p>
-        <label>View <select id="view"><option value="road">Road</option><option value="side">Side-scroll, G on top</option><option value="side-low">Side-scroll, E on top</option></select></label>
-        <label>Neck <select id="hand"><option value="left">Left-handed</option><option value="right">Right-handed</option></select></label>
+        <label>View <select id="view"><option value="road">Road</option><option value="side">Side-scroll</option></select></label>
+        <label id="hand-row">Neck <select id="hand"><option value="left">Left-handed</option><option value="right">Right-handed</option></select></label>
         <label>Low string <select id="tuning"><option value="E">E (standard)</option><option value="D">Drop D</option></select></label>
         <label id="speed-row">Tempo (BPM) <input id="speed" type="number" min="30" max="160" step="5" inputmode="numeric"></label>
         <label id="percent-row" hidden>Speed (%) <input id="percent" type="number" min="40" max="130" step="5" inputmode="numeric"></label>
-        <label>Band <input id="volume" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+        <label id="volume-row">Backing track <input id="volume" type="range" min="0" max="1" step="0.05" value="0.6"></label>
         <label id="guide-row" hidden>Original part <input id="guide" type="range" min="0" max="1" step="0.05"></label>
-        <label class="wide">Picture <input id="nudge" type="range" min="-300" max="300" step="10" value="0"> <span id="nudge-text"></span></label>
       </div>
       <div class="buttons">
         <button id="play-bass" class="primary" type="button">Play with bass</button>
-        <button id="play-keys" type="button">Use keys A S D F</button>
+        <button id="play-keys" type="button"><span class="for-keys">Use keys A S D F</span><span class="for-touch">Tap the strings</span></button>
         <button id="play-demo" type="button">Watch it play</button>
       </div>
       <p id="message" role="status"></p>
       <p id="song-tools" class="small" hidden><button id="delete-song" class="link" type="button">Delete this song</button></p>
-      <p class="small"><button id="timing" class="link" type="button">Timing setup</button> - <a href="chop-shop.html">Chop Shop</a> - <a href="pads.html">Beat Pads</a> - <a href="sound-check.html">Sound check</a> - Space pauses</p>
-      <p class="small">Notes look early or late? Click Watch it play, and press the left and right arrow keys until each burst matches its sound.</p>
     </div>
   </div>
 
