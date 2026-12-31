@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beat Pads</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="pads.css">
+  <script type="module" src="pads.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Beat Pads</h1>
+    <nav><a href="chop-shop.html">Chop Shop</a> - <a href="index.html">Note Highway</a></nav>
+  </header>
+  <main>
+    <div class="bar">
+      <button id="play" class="primary" type="button">Play</button>
+      <button id="write" type="button" aria-pressed="false">Record pads</button>
+      <label>BPM <input id="bpm" type="number" min="40" max="220"></label>
+      <label>Swing <input id="swing" type="range" min="0" max="1" step="0.05"></label>
+      <label>Bars <select id="bars"><option>1</option><option>2</option><option>4</option></select></label>
+      <span id="counter"></span>
+      <p id="status" role="status"><span></span> <button id="undo" class="link" type="button" hidden>Undo</button></p>
+    </div>
+
+    <div class="columns">
+      <section id="pads" aria-label="Pads"></section>
+      <section id="side">
+        <h2 id="pad-title"></h2>
+        <label>Name <input id="pad-name" type="text" maxlength="40"></label>
+        <label>Volume <input id="pad-volume" type="range" min="0" max="1.5" step="0.05"></label>
+        <label>Cuts off <select id="pad-choke"><option value="0">Nothing</option><option value="1">Group 1</option><option value="2">Group 2</option><option value="3">Group 3</option><option value="4">Group 4</option></select></label>
+        <p class="dim">Pads in the same group cut each other off.</p>
+        <div class="row">
+          <button id="pad-record" type="button">Record onto this pad</button>
+          <button id="pad-clear" type="button">Clear pad</button>
+        </div>
+      </section>
+    </div>
+
+    <section>
+      <div class="row between"><h2>Pattern</h2><div id="bar-tabs" class="row"></div></div>
+      <div id="grid"></div>
+    </section>
+
+    <section>
+      <div class="row between">
+        <h2>Takes</h2>
+        <button id="take" type="button">Record a take over the beat</button>
+      </div>
+      <p class="dim">Rap, sing, or play along. The beat counts you in and loops until you stop. Wear headphones, so the beat does not get into the microphone.</p>
+      <div id="takes"></div>
+    </section>
+
+    <section class="share">
+      <h2>Share</h2>
+      <label>Kit name <input id="kit-name" type="text" maxlength="60"></label>
+      <label class="wide">Note to whoever opens it next <textarea id="kit-note" rows="2" maxlength="1000"></textarea></label>
+      <div class="row">
+        <button id="save" class="primary" type="button">Save kit to send</button>
+        <button id="open" type="button">Open a kit or sounds</button>
+        <button id="save-loop" type="button">Save loop as WAV</button>
+        <button id="save-song" type="button">Save song as WAV</button>
+        <button id="new" type="button">New kit</button>
+        <input id="file" type="file" accept=".zip,audio/*,.wav,.mp3,.m4a,.aif,.aiff" multiple hidden>
+      </div>
+      <p class="dim">A kit is one zip with everything in it. Whoever gets it can open it here, or unzip it and drag the WAVs into GarageBand, Maschine, or anything else.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Note Highway</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="game.css">
+  <script type="importmap">{ "imports": { "three": "./three/build/three.module.js", "three/addons/": "./three/examples/jsm/" } }</script>
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div id="hud" hidden>
+    <div class="corner left"><strong id="score">0</strong><span id="streak"></span></div>
+    <div class="corner right"><strong id="chord"></strong><span id="next"></span></div>
+    <div id="section"><strong></strong><span></span></div>
+    <div id="feedback" role="status"></div>
+    <div id="legend"></div>
+    <div id="heard"></div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="card">
+      <h1>Note Highway</h1>
+      <p>E minor, one chord tone at a time. Play each note as it reaches the line. The number is the fret, and 0 is an open string.</p>
+      <div class="options">
+        <label>Neck <select id="hand"><option value="left">Left-handed</option><option value="right">Right-handed</option></select></label>
+        <label>Low string <select id="tuning"><option value="E">E (standard)</option><option value="D">Drop D</option></select></label>
+        <label>Tempo (BPM) <input id="speed" type="number" min="30" max="160" step="5" inputmode="numeric"></label>
+        <label>Band <input id="volume" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+      </div>
+      <div class="buttons">
+        <button id="play-bass" class="primary" type="button">Play with bass</button>
+        <button id="play-keys" type="button">Use keys A S D F</button>
+        <button id="play-demo" type="button">Watch it play</button>
+      </div>
+      <p id="message" role="status"></p>
+      <p class="small"><button id="timing" class="link" type="button">Timing setup</button> - <a href="chop-shop.html">Chop Shop</a> - <a href="pads.html">Beat Pads</a> - <a href="sound-check.html">Sound check</a> - Space pauses</p>
+    </div>
+  </div>
+
+  <div id="paused" class="overlay" hidden>
+    <div class="card"><h2>Paused</h2><div class="buttons"><button id="resume" class="primary" type="button">Resume</button><button id="quit" type="button">Back to menu</button></div></div>
+  </div>
+
+  <div id="setup" class="overlay" hidden>
+    <div class="card">
+      <h2 id="setup-title"></h2>
+      <p id="setup-text"></p>
+      <div class="buttons"><button id="setup-go" class="primary" type="button"></button><button id="setup-cancel" type="button">Back to menu</button></div>
+    </div>
+  </div>
+
+  <div id="results" class="overlay" hidden>
+    <div class="card">
+      <h2 id="result-title"></h2>
+      <p id="result-line"></p>
+      <div id="result-roles"></div>
+      <p id="result-timing"></p>
+      <div class="buttons"><button id="again" class="primary" type="button">Play again</button><button id="to-menu" type="button">Back to menu</button></div>
+    </div>
+  </div>
+</body>
+</html>

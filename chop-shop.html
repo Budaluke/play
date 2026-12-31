@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chop Shop</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="chop-shop.css">
+  <script type="module" src="chop-shop.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Chop Shop</h1>
+    <nav><a href="pads.html">Beat Pads</a> - <a href="index.html">Back to the game</a></nav>
+  </header>
+  <main>
+    <section id="drop">
+      <p><strong>Drop a bass recording here</strong>, or</p>
+      <div class="row">
+        <button id="choose" class="primary" type="button">Choose a file</button>
+        <button id="record" type="button">Record the bass</button>
+        <input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" hidden>
+      </div>
+      <p id="status" role="status">The recording stays on this computer.</p>
+    </section>
+
+    <section id="work" hidden>
+      <div class="row between">
+        <div><h2 id="name"></h2><p id="key"></p></div>
+        <button id="play" type="button">Play it all</button>
+      </div>
+      <canvas id="wave" aria-label="The recording, with each note in its own color. Click a note to hear it."></canvas>
+      <div class="row between tools">
+        <label>Show <select id="view"><option value="best">Best take of each note</option><option value="all">Every note</option></select></label>
+        <label>Length <select id="length"></select></label>
+        <label>Cut <input id="sensitivity" type="range" min="0.2" max="0.9" step="0.05" value="0.65"> <span class="dim">fewer to more</span></label>
+        <div class="row"><button id="all" type="button">Keep all</button><button id="none" type="button">Keep none</button><button id="to-pads" type="button">Send to Beat Pads</button><button id="save" class="primary" type="button"></button></div>
+      </div>
+      <div id="notes"></div>
+    </section>
+  </main>
+</body>
+</html>

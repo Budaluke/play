@@ -1,0 +1,52 @@
+:root { color-scheme: dark; --ink: #f3e8ff; --dim: #b9a3c9; --panel: #21162a; --line: #5a4368; --purple: #b35cff; --gold: #ffc857; --bad: #ff7d8d; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: radial-gradient(circle at 50% -10%, #3b1f4f, #120b17 60%) fixed; color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+header, main { max-width: 1100px; margin: 0 auto; padding: 14px 20px; }
+header, .between { display: flex; justify-content: space-between; align-items: center; }
+h1 { margin: 0; font-size: 30px; }
+h2 { margin: 0; font-size: 20px; }
+a { color: #cf9bff; }
+section { margin-bottom: 26px; }
+.dim { color: var(--dim); font-size: 14px; margin: 4px 0 10px; }
+.row, .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bar { background: var(--panel); border-radius: 12px; padding: 10px 14px; position: sticky; top: 8px; z-index: 2; box-shadow: 0 6px 24px #0008; }
+.bar label { display: flex; gap: 8px; align-items: center; }
+#counter { margin-left: auto; color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+#status { flex-basis: 100%; min-height: 24px; margin: 0; color: var(--dim); overflow-wrap: anywhere; }
+#status.error { color: var(--bad); }
+input, select, textarea, button { font: inherit; color: var(--ink); background: #2b1a38; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; }
+input[type=number] { width: 80px; }
+input[type=range] { padding: 0; accent-color: var(--purple); }
+button { cursor: pointer; }
+button:disabled, input:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--purple); border-color: var(--purple); color: #17091f; font-weight: 700; }
+button.live, button[aria-pressed=true] { background: var(--bad); border-color: var(--bad); color: #23060b; font-weight: 700; }
+button.link { background: none; border: 0; padding: 0; color: #cf9bff; text-decoration: underline; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; }
+#pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0; }
+.pad { height: 92px; border-radius: 12px; border: 2px solid transparent; background: #2a1c35; display: grid; align-content: space-between; text-align: left; padding: 8px 10px; touch-action: none; user-select: none; }
+.pad.full { background: linear-gradient(160deg, hsl(var(--hue) 65% 42%), hsl(var(--hue) 65% 26%)); }
+.pad.picked { border-color: var(--gold); }
+.pad.lit { filter: brightness(1.7); }
+.pad b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pad small { color: #ffffffb0; display: flex; justify-content: space-between; }
+#side { background: var(--panel); border-radius: 12px; padding: 14px; display: grid; gap: 10px; align-content: start; margin: 0; }
+#side label, .share label { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#side input[type=text] { width: 180px; }
+.columns { margin: 16px 0 26px; }
+#grid { overflow-x: auto; margin-top: 8px; }
+.line { display: grid; grid-template-columns: 110px repeat(16, minmax(26px, 1fr)); gap: 4px; margin-bottom: 4px; }
+.line > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; align-self: center; }
+.step { height: 30px; padding: 0; border-radius: 5px; background: #2a1c35; border-color: #3d2b4a; }
+.step:nth-child(8n+2), .step:nth-child(8n+3), .step:nth-child(8n+4), .step:nth-child(8n+5) { background: #38264a; }
+.step[aria-pressed=true] { background: hsl(var(--hue) 75% 58%); border-color: transparent; }
+.step.now { outline: 2px solid #fff; outline-offset: -2px; }
+.take { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: var(--panel); border-radius: 10px; padding: 8px 14px; margin-bottom: 8px; }
+.take label { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--dim); }
+.share { background: var(--panel); border-radius: 12px; padding: 16px; }
+.share label { justify-content: flex-start; margin: 10px 0; }
+.share .wide { display: grid; gap: 4px; justify-content: stretch; }
+.share textarea { width: 100%; }
+@media (max-width: 760px) { .columns { grid-template-columns: 1fr; } .pad { height: 74px; } }
