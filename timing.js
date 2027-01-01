@@ -12,7 +12,7 @@ export const BEATS = 16;
 const ENOUGH = 8;                // Plucks needed, out of the 12 measured.
 const STEADY = 0.045;            // Typical wander allowed, in seconds.
 
-const middle = (list) => list.toSorted((a, b) => a - b)[list.length >> 1];
+export const middle = (list) => list.toSorted((a, b) => a - b)[list.length >> 1];
 
 // plucks: seconds from the first beat. Returns { delay } or { problem }.
 export function measure(plucks) {

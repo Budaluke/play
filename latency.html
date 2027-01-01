@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Latency Check - Woodshed</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="sound-check.css">
+  <link rel="stylesheet" href="latency.css">
+  <link rel="stylesheet" href="top-bar.css">
+  <script type="module" src="latency-check.js"></script>
+</head>
+<body>
+  <header id="top" data-here="setup"></header>
+  <template id="help">
+    <h2>Latency check</h2>
+    <p>Latency is delay. Pluck a note, and it splashes as soon as the browser hears it. The circle names the note. Stopping a string with your hand can make a splash too.</p>
+    <h3>From your finger to the screen</h3>
+    <p>If the splash looks late, pluck one note over and over at a steady beat. Press <b>Earlier</b><span class="for-keys">, or the <kbd>&larr;</kbd> key,</span> until the splash lands right with your pluck. The number is then your real delay. The page cannot see the future, so it uses your beat to know when the next pluck is due.</p>
+    <p>This only measures. It does not change Note Highway.</p>
+    <h3>Round trip</h3>
+    <p>The computer plays clicks and times how long they take to come back in. Nobody has to pluck, so it is the most exact test here. The steps are beside the button.</p>
+    <h3>What the browser cannot know</h3>
+    <p>The two times under the splash start when the sound reaches this page. The trip through the audio interface and the computer comes before that, and the screen adds a little after it.</p>
+  </template>
+  <div class="head">
+    <h1>Latency check</h1>
+    <div class="controls">
+      <label>Input <select id="device" disabled><option>Press Start first</option></select></label>
+      <button id="start" type="button">Start</button>
+    </div>
+  </div>
+  <main>
+    <p id="status" role="status">Press Start, allow the microphone, and pluck a note.</p>
+    <canvas id="stage" aria-label="A circle that splashes with each pluck and names the note"></canvas>
+    <section class="adjust" aria-label="Move the splash">
+      <button id="earlier" type="button">&larr; Earlier</button>
+      <div><strong id="early"></strong><span id="advice"></span></div>
+      <button id="later" type="button">Later &rarr;</button>
+    </section>
+    <div class="cards">
+      <section>
+        <h2>Inside this page</h2>
+        <table>
+          <tr><th></th><th scope="col">This pluck</th><th scope="col">Usually</th></tr>
+          <tr><th scope="row">Pluck noticed</th><td id="noticed">--</td><td id="noticed-usual">--</td></tr>
+          <tr><th scope="row">Note named</th><td id="named">--</td><td id="named-usual">--</td></tr>
+        </table>
+        <p class="hint">Counted from when the sound reaches the page.</p>
+        <p id="claimed" class="hint"></p>
+      </section>
+      <section>
+        <h2>Round trip: out and back in</h2>
+        <p class="hint">With an interface:</p>
+        <ol class="hint">
+          <li>Turn your speakers off, and turn <b>Direct Monitor off</b>, or it will howl.</li>
+          <li>Run a cable from an output on the back to a free input, in place of a speaker if both are in use. Turn off <b>Inst</b> for that input, and keep its gain low. Turn the output knob up halfway.</li>
+          <li>Keep the bass quiet. The clicks do the plucking.</li>
+        </ol>
+        <p class="hint">No interface? Hold the microphone close to the speaker, so that it hears the clicks.</p>
+        <button id="trip" type="button" disabled>Measure it</button>
+        <p id="trip-text" role="status"></p>
+        <ol id="trips"></ol>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

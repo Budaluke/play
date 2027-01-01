@@ -1,0 +1,19 @@
+/* On top of sound-check.css, which has the page's colors, top, and buttons. */
+#stage { display: block; width: 100%; height: min(400px, 52vh); background: #160e1d; border-radius: 14px; }
+.adjust { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; margin: 12px 0 18px; text-align: center; }
+#early { display: block; color: var(--gold); font-size: 24px; font-variant-numeric: tabular-nums; }
+#advice { color: var(--dim); font-size: 15px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 30px; }
+.cards section { background: var(--panel); border-radius: 14px; padding: 16px 20px; }
+.cards button { background: #2d1d3a; }
+.cards .hint { margin: 8px 0; }
+ol.hint { padding-left: 22px; }
+table { width: 100%; margin-top: 8px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { color: var(--dim); font-weight: 400; text-align: left; }
+td, th + th { text-align: right; }
+td { font-size: 20px; font-weight: 700; }
+#trip-text { min-height: 24px; margin: 10px 0 0; color: var(--dim); }
+#trip-text.error { color: var(--bad); }
+#trips { margin: 6px 0 0; padding-left: 22px; font-variant-numeric: tabular-nums; }
+#trips b { color: var(--gold); }
+@media (max-width: 720px) { .cards { grid-template-columns: 1fr; } .adjust { gap: 8px; } }

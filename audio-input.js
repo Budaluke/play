@@ -46,6 +46,8 @@ export async function openInput(context, deviceId) {
     devices,
     label: track.label,
     deviceId: track.getSettings().deviceId,
+    // The way in, in ms, as the browser sees it. Often far too low.
+    claimed: () => track.stats?.averageLatency ?? (track.getSettings().latency ?? 0) * 1000,
     onLost(callback) { track.onended = callback; },
     // The newest frame. The Scarlett can arrive as stereo with the bass on one
     // side only, so this is whichever channel is louder.

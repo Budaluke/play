@@ -41,7 +41,10 @@ setup.firstElementChild.insertAdjacentHTML('beforeend', `
   <label><input id="nudge" type="range" min="-300" max="300" step="10" aria-label="Picture"> <span id="nudge-text"></span></label>
   <h3>Sound check</h3>
   <p>Names each note you play, to see that the browser hears your bass.</p>
-  <p><a class="button" href="sound-check.html">Sound check</a></p>`);
+  <p><a class="button" href="sound-check.html">Sound check</a></p>
+  <h3>Latency check</h3>
+  <p>Shows how long a pluck takes to reach the screen, and measures the delay of your speakers and input.</p>
+  <p><a class="button" href="latency.html">Latency check</a></p>`);
 document.getElementById('open-setup').onclick = () => {
   document.getElementById('timing-state').textContent = localStorage.getItem('bass-game.timing') ? 'Done.' : 'Not done yet.';
   setup.showModal();
