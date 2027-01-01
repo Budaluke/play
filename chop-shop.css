@@ -11,15 +11,20 @@ a { color: #cf9bff; }
 #drop { border: 2px dashed var(--line); border-radius: 16px; padding: 18px; text-align: center; background: #21162a99; }
 #drop.over { border-color: var(--gold); background: #3b2650; }
 #drop p { margin: 4px 0 10px; }
+#drop label { display: flex; gap: 8px; align-items: center; }
+#click-row { min-height: 42px; margin: 12px 0 4px; }
+#drop #count { margin: 0; color: var(--gold); font-size: 44px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; }
 #drop .row { justify-content: center; }
 #status { color: var(--dim); }
 #status.error { color: var(--bad); }
 #work { margin-top: 22px; }
 #key { margin: 2px 0 10px; color: var(--dim); }
 #key b { color: var(--gold); }
-#wave { display: block; width: 100%; height: 170px; background: #160e1d; border-radius: 12px; cursor: pointer; }
+#wave { display: block; width: 100%; margin-top: 8px; height: 170px; background: #160e1d; border-radius: 12px; cursor: pointer; }
 .tools { margin: 14px 0; }
 .tools label { display: flex; gap: 8px; align-items: center; }
+input[type=checkbox] { width: 18px; height: 18px; }
+#level-bpm { min-width: 52px; color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
 input[type=range], input[type=checkbox] { accent-color: var(--purple); }
 select, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; }
 button { cursor: pointer; }
@@ -31,7 +36,7 @@ button.live { background: var(--bad); border-color: var(--bad); color: #23060b; 
 #level p { margin: 4px 0 10px; }
 #level label { display: flex; gap: 8px; align-items: center; }
 input[type=text], input[type=number] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
-input[type=number] { width: 100px; }
+input[type=number] { width: 72px; }
 #notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 40px; }
 .note { position: relative; }
 .note button { width: 100%; text-align: left; border-left: 6px solid var(--color); padding: 8px 12px; display: grid; }

@@ -1,6 +1,7 @@
 // Plays a kit: pads by hand, the pattern in a loop, the takes over it, and
 // all of it to a file.
 import { RATE } from './chop.js';
+import { click } from './click.js';
 import { BAR, loopLength, songBars, stepTime } from './kit.js';
 
 const AHEAD = 0.15;                    // Seconds queued in advance.
@@ -49,16 +50,6 @@ class Voices {
     if (take.on) this.start(take, startsAt + Math.max(0, take.shift), Math.max(0, -take.shift));
   }
 
-  click(at, high) {
-    const osc = new OscillatorNode(this.context, { type: 'square', frequency: high ? 1600 : 1100 });
-    const gain = new GainNode(this.context, { gain: 0.25 });
-    gain.gain.setValueAtTime(0.25, at);
-    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
-    osc.connect(gain).connect(this.out);
-    osc.start(at);
-    osc.stop(at + 0.05);
-  }
-
   silence() {
     for (const voice of this.#live) this.#end(voice, this.context.currentTime);
     this.#groups.clear();
@@ -86,7 +77,7 @@ export class Player {
     this.#next = 0;
     this.#startsAt = this.context.currentTime + 0.1;
     if (countIn) {
-      for (let beat = 0; beat < 4; beat++) this.voices.click(this.#startsAt + (beat * 60) / this.kit.bpm, beat === 0);
+      for (let beat = 0; beat < 4; beat++) click(this.context, this.voices.out, this.#startsAt + (beat * 60) / this.kit.bpm, beat === 0);
       this.#startsAt += 240 / this.kit.bpm;
     }
     for (const take of this.kit.takes) this.voices.take(take, this.#startsAt);

@@ -1,10 +1,10 @@
 // The Beat Pads page: play and record pads, build a pattern, sing over it, and
 // pass the whole thing to someone else as one file.
 import { explain, newContext, openInput } from './audio-input.js';
-import { RATE, slug, toWav } from './chop.js';
+import { RATE, slug, toWav, trim } from './chop.js';
 import { BAR, MOST_TAKES, PADS, addDrums, emptyKit, emptyPad, packKit, songBars, unpackKit } from './kit.js';
 import { Player, renderLoop, renderSong } from './player.js';
-import { decodeAudio, startRecorder } from './recorder.js';
+import { decodeAudio, lateness, startRecorder } from './recorder.js';
 import { download, load, remove, save } from './store.js';
 import './top-bar.js';
 
@@ -240,13 +240,6 @@ function stop() {
 
 // --- Recording --------------------------------------------------------------
 
-// How late sound arrives when sung or played in time with what is heard: the
-// timing setup's answer if it has been done here, or a fair guess.
-function lateness(context) {
-  const saved = localStorage.getItem('bass-game.timing');
-  return saved ? JSON.parse(saved).scoring : (context.outputLatency || 0) + 0.03;
-}
-
 async function record(pad) {
   const buttons = [$('take'), $('pad-record')];
   buttons.forEach((b) => { b.disabled = true; });
@@ -270,16 +263,6 @@ async function record(pad) {
     say(explain(error), { error: true });
     buttons.forEach((b) => { b.disabled = false; });
   }
-}
-
-// Drops the quiet before and after, so a pad answers at once.
-function trim(samples) {
-  let peak = 0;
-  for (const s of samples) peak = Math.max(peak, Math.abs(s));
-  const loud = (s) => Math.abs(s) > peak * 0.06;
-  const from = Math.max(0, samples.findIndex(loud) - Math.round(RATE * 0.01));
-  const to = Math.min(samples.length, samples.findLastIndex(loud) + Math.round(RATE * 0.08));
-  return peak > 0.002 ? samples.slice(from, to) : null;
 }
 
 async function finishRecording() {

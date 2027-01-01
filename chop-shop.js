@@ -1,10 +1,11 @@
 // The Chop Shop page: get a recording in, show and play its notes, and save
 // the chosen ones as WAV files.
 import { explain, newContext, openInput } from './audio-input.js';
-import { RATE, bestTakes, cut, degreeOf, fileName, findKey, findNotes, slug, spanOf, toWav } from './chop.js';
+import { RATE, bestTakes, cut, degreeOf, fileName, findKey, findNotes, slug, spanOf, toWav, trim, wholeBars } from './chop.js';
+import { click } from './click.js';
 import { PADS } from './kit.js';
 import { FLAT_NAMES, NOTE_NAMES, noteName } from './pitch.js';
-import { decodeAudio, startRecorder } from './recorder.js';
+import { decodeAudio, lateness, startRecorder, timed } from './recorder.js';
 import { findPhase, findTempo, tidy } from './song.js';
 import { download, load as fetchThing, save as keep } from './store.js';
 import './top-bar.js';
@@ -17,10 +18,15 @@ const LENGTHS = {
   '1s': '1 second', '2s': '2 seconds', '4s': '4 seconds', '8s': '8 seconds', end: 'To the end',
 };
 
-let take = null;             // { name, samples, notes, key, kept: Set }
+const COUNT_IN = 4;          // Beats.
+const AHEAD = 1.5;           // Seconds of clicks queued, enough for a page in the background.
+const TEMPOS = [40, 220];
+
+// bars: how many, when it was recorded to a click. times: 0.5 or 2 after Half or Double.
+let take = null;             // { name, samples, notes, key, kept: Set, bars, times, bpm }
 let speaker = null;          // The audio context for playback.
 let sounding = null;         // { source, note, startedAt }. note is null for the whole recording.
-let recording = null;        // { context, input, recorder }
+let recording = null;        // { context, input, recorder, grid }. grid is null without a click.
 
 const color = (midi, light = 62) => (midi === null ? `hsl(0 0% ${light}%)` : `hsl(${((midi % 12) * 210) % 360} 80% ${light}%)`);
 
@@ -29,19 +35,22 @@ function say(message, isError = false) {
   $('status').classList.toggle('error', isError);
 }
 
-function load(name, samples) {
+// bars: how many, if it was recorded to a click. made: whether it was recorded here.
+function load(name, samples, { bars = null, made = false } = {}) {
   if (samples.length > LONGEST * RATE) {
     say('That is over 10 minutes long. Try a shorter piece.', true);
     return;
   }
   stop();
-  take = { name, samples, backing: null };
+  take = { name, samples, bars, times: 1, backing: null };
+  $('save-all').hidden = !made;
   $('level-name').value = name.replace(/\.[^.]+$/, '').slice(0, 60);
   $('level-text').textContent = 'A backing track is optional: the same song without this part, starting at the same moment.';
   $('name').textContent = name;
   $('work').hidden = false;
   analyze();
-  say(take.notes.length ? `Found ${take.notes.length} notes in ${(samples.length / RATE).toFixed(1)} seconds.` : 'No notes found. Is it one instrument or voice on its own, and loud enough?', !take.notes.length);
+  const long = bars ? `${bars} ${bars === 1 ? 'bar' : 'bars'}` : `${(samples.length / RATE).toFixed(1)} seconds`;
+  say(take.notes.length ? `Found ${take.notes.length} notes in ${long}.${bars && !timed() ? ' If it sounds early or late, do the Timing setup, under Setup.' : ''}` : 'No notes found. Is it one instrument or voice on its own, and loud enough?', !take.notes.length);
 }
 
 function analyze() {
@@ -52,9 +61,21 @@ function analyze() {
   describeKey();
   const line = tidy(take.notes);
   $('level-save').disabled = line.length < 4;
-  if (line.length >= 4) $('level-bpm').value = Math.round(findTempo(line, take.name).bpm * 100) / 100;
+  // A take recorded to a click has its tempo in its name.
+  take.found = line.length >= 4 ? findTempo(line, take.name).bpm : null;
+  paintTempo();
   paint();
 }
+
+function paintTempo() {
+  const { found, times } = take;
+  take.bpm = found && found * times;
+  $('level-bpm').value = found ? Math.round(take.bpm * 100) / 100 : '--';
+  $('half').disabled = !found || take.bpm / 2 < TEMPOS[0];
+  $('double').disabled = !found || take.bpm * 2 > TEMPOS[1];
+}
+$('half').onclick = () => { take.times /= 2; paintTempo(); };
+$('double').onclick = () => { take.times *= 2; paintTempo(); };
 
 // A card's own length wins over the one set for all of them.
 const spanFor = (note) => spanOf(take.notes, note, note.length ?? $('length').value, take.samples.length);
@@ -226,9 +247,12 @@ async function startRecording() {
   try {
     await context.resume();
     const input = await openInput(context);
-    const recorder = await startRecorder(context, input, (seconds) => say(`Recording from ${input.label}: ${seconds.toFixed(0)} seconds.`));
+    const onClick = $('click').checked;
+    const recorder = await startRecorder(context, input, onClick ? undefined : (seconds) => say(`Recording from ${input.label}: ${seconds.toFixed(0)} seconds.`));
+    recording = { context, input, recorder, grid: onClick ? startClick(context) : null };
     input.onLost(stopRecording);
-    recording = { context, input, recorder };
+    if (onClick) say(`Recording from ${input.label}.`);
+    $('click-row').inert = true;
     $('record').textContent = 'Stop recording';
     $('record').classList.add('live');
   } catch (error) {
@@ -239,22 +263,72 @@ async function startRecording() {
   }
 }
 
+// Four clicks, and then one on every beat until the recording stops.
+function startClick(context) {
+  const bpm = Number($('click-bpm').value);
+  const beat = 60 / bpm;
+  const bars = Number($('click-bars').value) || null;
+  const startsAt = context.currentTime + 0.3 + COUNT_IN * beat;
+  const out = new GainNode(context);
+  out.connect(context.destination);
+  let next = -COUNT_IN;
+  const end = bars ? bars * 4 : Infinity;
+  const tick = () => {
+    for (; next < end && startsAt + next * beat < context.currentTime + AHEAD; next++) click(context, out, startsAt + next * beat, next % 4 === 0);
+    const now = Math.floor((context.currentTime - (context.outputLatency || 0) - startsAt) / beat);
+    $('count').textContent = now < 0 ? Math.min(COUNT_IN, -now) : `Bar ${Math.min(Math.floor(now / 4) + 1, bars ?? Infinity)}${bars ? ` of ${bars}` : ''}`;
+    // The last bar is still on its way in for a moment after it ends.
+    if (context.currentTime > startsAt + end * beat + lateness(context) + 0.1) stopRecording();
+  };
+  const timer = setInterval(tick, 40);
+  tick();
+  $('count').hidden = false;
+  // Lets the browser test play along in time.
+  document.dispatchEvent(new CustomEvent('record-start', { detail: { startsIn: startsAt - context.currentTime } }));
+  return {
+    bpm, bar: beat * 4 * RATE, bars, startsAt,
+    stop() {
+      clearInterval(timer);
+      out.disconnect();
+      $('count').hidden = true;
+    },
+  };
+}
+
 async function stopRecording() {
-  const { context, input, recorder } = recording;
+  if (!recording) return;
+  const { context, input, recorder, grid } = recording;
   recording = null;
+  grid?.stop();
+  $('click-row').inert = false;
+  const late = lateness(context);
   $('record').textContent = 'Record';
   $('record').classList.remove('live');
   const result = await recorder.stop();
   input.close();
   await context.close();
-  if (!result) {
-    say('Nothing was recorded.', true);
+  // Where bar 1 falls in the recording, once the delay is allowed for.
+  const start = grid && result ? (grid.startsAt + late - result.startedAt) * RATE : 0;
+  if (!result || result.samples.length - start < RATE * 0.2) {
+    say(`Nothing was recorded.${grid ? ' The take starts after the four clicks.' : ''}`, true);
+    return;
+  }
+  const sound = trim(grid ? result.samples.subarray(Math.max(0, Math.round(start - RATE * 0.04))) : result.samples, 0.3);
+  if (!sound) {
+    say('That was silent. Check the microphone.', true);
     return;
   }
   const now = new Date();
   const two = (n) => String(n).padStart(2, '0');
   const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}${two(now.getMinutes())}`;
-  load(`Take ${stamp}`, result.samples);
+  if (!grid) {
+    load(`Take ${stamp}`, sound, { made: true });
+    return;
+  }
+  // Stopped by hand before the last bar was over, it ends where the playing did.
+  const whole = grid.bars && result.samples.length >= start + grid.bars * grid.bar;
+  const samples = wholeBars(result.samples, start, grid.bar, whole ? grid.bars : null);
+  load(`Take ${stamp}, ${grid.bpm} BPM`, samples, { bars: Math.round(samples.length / grid.bar), made: true });
 }
 
 const exists = async (folder, name) => {
@@ -313,6 +387,21 @@ $('play').onclick = () => {
     drawWave();
   } else play(null);
 };
+$('save-all').onclick = () => {
+  download(`${slug(take.name)}.wav`, toWav(take.samples), 'audio/wav');
+  say(`Saved to your downloads${take.bars ? ', cut to loop' : ''}.`);
+};
+for (const id of ['click', 'click-bpm', 'click-bars']) {
+  const [key, what] = [`bass-game.${id}`, id === 'click' ? 'checked' : 'value'];
+  const saved = localStorage.getItem(key);
+  if (saved !== null) $(id)[what] = id === 'click' ? saved === 'true' : saved;
+  $(id).addEventListener('change', () => {
+    if (id === 'click-bpm') $(id).value = Math.min(TEMPOS[1], Math.max(TEMPOS[0], Math.round(Number($(id).value)) || 90));
+    localStorage.setItem(key, $(id)[what]);
+    $('click-options').hidden = !$('click').checked;
+  });
+}
+$('click-options').hidden = !$('click').checked;
 $('length').append(...lengthOptions());
 $('length').value = '1';
 $('length').onchange = () => { stop(); paint(); };
@@ -340,12 +429,11 @@ $('level-file').onchange = async () => {
 };
 $('level-save').onclick = async () => {
   const notes = tidy(take.notes);
-  const typed = Number($('level-bpm').value);
-  const bpm = typed >= 40 && typed <= 220 ? typed : findTempo(notes, take.name).bpm;
+  const { bpm } = take;
   const id = crypto.randomUUID();
   const name = $('level-name').value.trim() || 'My song';
   try {
-    await keep(`song:${id}`, { id, name, bpm, phase: findPhase(notes.map((n) => n.at), bpm), key: take.key, notes, samples: take.samples, backing: take.backing });
+    await keep(`song:${id}`, { id, name, bpm, phase: take.bars ? 0 : findPhase(notes.map((n) => n.at), bpm), key: take.key, notes, samples: take.samples, backing: take.backing });
     await keep('songs', [...((await fetchThing('songs')) ?? []), { id, name }]);
     localStorage.setItem('bass-game.song', id);
     location.href = 'index.html';

@@ -1,6 +1,7 @@
 // The band: drums and a soft chord pad, made in the browser with no samples.
 // The bass is left out, because that is the player's job.
 import { RATE } from './chop.js';
+import { click } from './click.js';
 import { BEATS_PER_BAR, CHORDS, midiAt } from './level.js';
 import { midiToHz } from './pitch.js';
 
@@ -107,16 +108,7 @@ export class Tracks {
   constructor(context, tracks, timeOf) {
     this.out = new DynamicsCompressorNode(context);
     this.out.connect(context.destination);
-    for (let beat = -COUNT_IN; beat < 0; beat++) {
-      const at = timeOf(beat);
-      const osc = new OscillatorNode(context, { type: 'square', frequency: beat === -COUNT_IN ? 1600 : 1100 });
-      const gain = new GainNode(context, { gain: 0.15 });
-      gain.gain.setValueAtTime(0.15, at);
-      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
-      osc.connect(gain).connect(this.out);
-      osc.start(at);
-      osc.stop(at + 0.05);
-    }
+    for (let beat = -COUNT_IN; beat < 0; beat++) click(context, this.out, timeOf(beat), beat === -COUNT_IN, 0.15);
     for (const { samples, volume } of tracks) {
       const buffer = context.createBuffer(1, samples.length, RATE);
       buffer.copyToChannel(samples, 0);

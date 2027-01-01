@@ -2,6 +2,7 @@
 import { explain, newContext, openInput } from './audio-input.js';
 import { Backing, Tracks } from './backing.js';
 import { RATE } from './chop.js';
+import { click } from './click.js';
 import { Judge } from './judge.js';
 import { BEATS_PER_BAR, ROLES, ROLE_ORDER, buildLevel } from './level.js';
 import { Ear, noteName } from './pitch.js';
@@ -420,16 +421,7 @@ async function runStep() {
   if (step === 'ear') {
     $('setup').classList.add('dark');
     $('setup-text').textContent = 'Listen, and pluck with the click.';
-    for (let beat = 0; beat < BEATS; beat++) {
-      const at = startsAt + beat * BEAT;
-      const osc = new OscillatorNode(context, { type: 'square', frequency: beat % 4 ? 1100 : 1600 });
-      const gain = new GainNode(context, { gain: 0.3 });
-      gain.gain.setValueAtTime(0.3, at);
-      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
-      osc.connect(gain).connect(context.destination);
-      osc.start(at);
-      osc.stop(at + 0.05);
-    }
+    for (let beat = 0; beat < BEATS; beat++) click(context, context.destination, startsAt + beat * BEAT, beat % 4 === 0, 0.3);
   } else {
     show(null);
     scene.load({

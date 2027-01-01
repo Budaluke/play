@@ -18,6 +18,11 @@
     <p>It works on one note at a time, from one instrument or voice. Chords and full songs will confuse it.</p>
     <h3>What to do</h3>
     <p>Drop in a recording, or record one here. Click a note to hear it, and untick the ones you do not want. If notes are missing or cut in two, move <b>Cut</b>.</p>
+    <h3>Recording to a click</h3>
+    <p>Tick <b>Record to a click</b> and choose a tempo. Four clicks count you in. The take starts at bar 1 and stops by itself after the bars you chose, so it loops. With a microphone, wear headphones, or it will record the click too.</p>
+    <p>Takes sound early or late? Do the <b>Timing setup</b>, under Setup.</p>
+    <h3>The tempo</h3>
+    <p>The BPM is worked out from the notes. If it feels twice as fast or slow as it should, press <b>Half</b> or <b>Double</b>.</p>
     <h3>The microphone</h3>
     <p>When you press <b>Record</b>, the browser asks to use the microphone. Choose <b>Allow</b>. If you said no before, click the icon beside the address and allow it there. The sound stays on this device.</p>
   </template>
@@ -29,13 +34,21 @@
         <button id="record" type="button">Record</button>
         <input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" hidden>
       </div>
+      <div id="click-row" class="row">
+        <label><input id="click" type="checkbox"> Record to a click</label>
+        <span id="click-options" class="row" hidden>
+          <label>BPM <input id="click-bpm" type="number" min="40" max="220" inputmode="numeric" value="90"></label>
+          <label>Bars <select id="click-bars"><option value="">Until I stop</option><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+        </span>
+      </div>
+      <p id="count" hidden></p>
       <p id="status" role="status">The recording stays on this device.</p>
     </section>
 
     <section id="work" hidden>
       <div class="row between">
         <div><h2 id="name"></h2><p id="key"></p></div>
-        <button id="play" type="button">Play it all</button>
+        <div class="row"><button id="play" type="button">Play it all</button><button id="save-all" type="button" hidden>Save it all</button></div>
       </div>
       <canvas id="wave" aria-label="The recording, with each note in its own color. Click a note to hear it."></canvas>
       <div class="row between tools">
@@ -49,7 +62,7 @@
         <p class="dim">Play this line in Note Highway. Every note counts, not only the ones you keep, so set <b>Cut</b> first.</p>
         <div class="row">
           <label>Name <input id="level-name" type="text" maxlength="60"></label>
-          <label>BPM <input id="level-bpm" type="number" min="40" max="220" step="any"></label>
+          <span class="row">BPM <output id="level-bpm"></output><button id="half" type="button">Half</button><button id="double" type="button">Double</button></span>
           <button id="level-backing" type="button">Add a backing track</button>
           <button id="level-save" class="primary" type="button">Save and play it</button>
           <input id="level-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg" hidden>

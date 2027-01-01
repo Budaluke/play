@@ -14,6 +14,7 @@ const CLOSEST = ms(90);                // Two plucks cannot be closer than this.
 const SHORTEST = ms(60);
 const PITCH_STEP = ms(12);
 const OCTAVE_DROP = 0.5;
+const EARLY = ms(40);                  // A first note this far ahead of bar 1 still belongs to it.
 const HEADROOM = 0.89;                 // Exported peak: -1 dB.
 
 // Sum of squares up to each sample, so any stretch's loudness is one subtraction.
@@ -127,6 +128,36 @@ export function findNotes(samples, sensitivity = 0.5) {
     }
     return { ...note, peak, clipped: flat > 3 };
   });
+}
+
+// Drops the quiet before and after. after: seconds to keep once the sound has
+// nearly died away. Returns null for silence.
+export function trim(samples, after = 0.08) {
+  let peak = 0;
+  for (const s of samples) peak = Math.max(peak, Math.abs(s));
+  if (peak <= 0.002) return null;
+  const loud = (s) => Math.abs(s) > peak * 0.06;
+  return samples.slice(Math.max(0, samples.findIndex(loud) - ms(10)), samples.findLastIndex(loud) + ms(after * 1000));
+}
+
+// A take played to a click, cut to whole bars. start: where bar 1 falls. bar:
+// how long one lasts. Both are in samples. Without a number of bars, it ends
+// with the last bar that was played in.
+export function wholeBars(samples, start, bar, bars = null) {
+  const notes = findNotes(samples, 0.65).filter((note) => note.from >= start - EARLY);
+  // Cutting off a pluck that came a moment early would spoil it, so the take
+  // starts there instead.
+  const from = Math.round(Math.min(start, notes[0]?.from ?? start));
+  const last = notes.at(-1);
+  // A note ringing a little way into the next bar does not add one.
+  const count = bars ?? (last
+    ? Math.max(Math.floor((last.from - from + EARLY) / bar) + 1, Math.ceil((last.to - from) / bar - 0.25))
+    : Math.ceil((samples.length - from) / bar));
+  const out = new Float32Array(Math.round(count * bar));
+  out.set(samples.subarray(from, from + out.length));
+  const fade = ms(5);
+  for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;
+  return out;
 }
 
 // The best take of each pitch: not clipped, then longest.
